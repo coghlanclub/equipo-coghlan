@@ -493,3 +493,15 @@ button.dt { cursor: pointer; }
 .gr-acc { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--surface-2); }
 .dif-bloque { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 .dif-bloque:first-of-type { border-top: 0; padding-top: 0; }
+
+/* App del profe: aviso del próximo reemplazo */
+.alerta-rem { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: var(--radio); background: var(--info-soft); border: 2px solid var(--info); }
+.alerta-rem > div { display: grid; gap: 3px; }
+.alerta-rem b { font-size: 1.15rem; }
+.alerta-rem .eyebrow { color: var(--info); }
+.alerta-rem .ar-ico { font-size: 1.6rem; line-height: 1; }
+.alerta-rem.manana { background: var(--warn-soft); border-color: var(--warn); }
+.alerta-rem.manana .eyebrow { color: var(--warn); }
+.alerta-rem.hoy { background: var(--accent-soft); border-color: var(--accent); animation: latido 1.8s ease-in-out infinite; }
+.alerta-rem.hoy .eyebrow { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .alerta-rem.hoy { animation: none; } }

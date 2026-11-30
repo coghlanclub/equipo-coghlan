@@ -298,6 +298,85 @@ function abrirDifundir(n0) {
 }
 const slugSimple = t => sinTildes(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+// ---------- Confirmación a quien cubre: mensaje ya escrito + imagen ----------
+const CONF = new Map(); let confN = 0;
+const regConfirmar = docs => { CONF.set(++confN, docs); return confN; };
+document.addEventListener('click', e => { const b = e.target.closest('[data-confirmar]'); if (b && CONF.has(+b.dataset.confirmar)) { e.preventDefault(); abrirConfirmacion(CONF.get(+b.dataset.confirmar)); } });
+const telDe = r => (!r.externo && P(r.reemplazo)?.telefono) || r.reemplazoTel || EXT(r.reemplazo)?.tel || '';
+// Se abre sola después de asignar (espera a que se cierren las otras ventanas)
+function pedirConfirmacion(docs) {
+  const ds = (docs || []).filter(d => !esLibre(d));
+  if (!ds.length) return;
+  let n = 0;
+  const t = setInterval(() => { if (!document.querySelector('.modal-fondo') || ++n > 100) { clearInterval(t); if (n <= 100) abrirConfirmacion(ds); } }, 300);
+}
+function textoConfirmacionVarias(ds) {
+  const nombre = (ds[0].reemplazoNombre || nom(ds[0].reemplazo)).split(' ')[0];
+  if (ds.length === 1) return textoConfirmacion(ds[0], nombre);
+  return `¡Gracias, ${nombre}! 🙌\nTe confirmo los reemplazos:\n\n${ds.map(d => `📅 *${fechaLarga(d.fecha)}* · ${d.rol === 'clases' && d.actividad ? d.actividad + (d.sede ? ' (' + d.sede + ')' : '') : ROLES[d.rol]} · ${d.desde} a ${d.hasta} hs`).join('\n')}\n\nYa quedaron cargados en la app.`;
+}
+function dibujarImagenConfirmacion(cv, ds, tema) {
+  const x = cv.getContext('2d'), oscuro = tema !== 'roja';
+  const F = (w, s) => `${w} ${s}px Archivo, "Helvetica Neue", Arial, sans-serif`;
+  const caja = (X, Y, W, H, R) => { x.beginPath(); x.roundRect(X, Y, W, H, R); x.fill(); };
+  const bg = oscuro ? '#141317' : '#e5414b', sub = oscuro ? '#a5a2ad' : '#ffe1e3', verde = '#43b77d';
+  x.fillStyle = bg; x.fillRect(0, 0, 1080, 1350);
+  x.save(); x.globalAlpha = oscuro ? 0.09 : 0.12; x.fillStyle = oscuro ? verde : '#ffffff';
+  for (let i = 0; i < 6; i++) { x.beginPath(); x.moveTo(620 + i * 90, 0); x.lineTo(700 + i * 90, 0); x.lineTo(400 + i * 90, 1350); x.lineTo(320 + i * 90, 1350); x.fill(); }
+  x.restore();
+  x.font = F(700, 46); x.fillStyle = '#fff'; x.fillText('coghlan', 80, 120); const w = x.measureText('coghlan').width;
+  x.fillStyle = oscuro ? '#e5414b' : '#141317'; x.fillText('club', 80 + w, 120); x.font = F(700, 26); x.fillStyle = sub; x.fillText('40 AÑOS', 80 + w + x.measureText('club').width + 70, 118);
+  x.fillStyle = oscuro ? verde : '#141317'; caja(80, 180, 560, 70, 35); x.fillStyle = '#fff'; x.font = F(900, 32); x.fillText(ds.length > 1 ? '✓ REEMPLAZOS CONFIRMADOS' : '✓ REEMPLAZO CONFIRMADO', 112, 226);
+  const nombre = (ds[0].reemplazoNombre || nom(ds[0].reemplazo)).split(' ')[0];
+  let s = 130; const tit = `¡Gracias, ${nombre}!`; do { x.font = F(900, s); s -= 4; } while (x.measureText(tit).width > 920 && s > 40);
+  x.fillStyle = '#fff'; x.fillText(tit, 74, 390);
+  x.font = F(500, 42); x.fillStyle = sub; x.fillText(`Cubrís a ${(ds[0].titularNombre || nom(ds[0].titular)).split(' ')[0]}`, 80, 455);
+  const filas = ds.slice(0, 5), alto = 150;
+  filas.forEach((d, i) => {
+    const y = 510 + i * (alto + 16), f = deIso(d.fecha);
+    x.fillStyle = oscuro ? '#24232a' : '#c9343d'; caja(80, y, 920, alto, 24);
+    x.fillStyle = oscuro ? '#ffffff' : '#141317'; caja(80, y, 170, alto, 24);
+    x.fillStyle = oscuro ? '#141317' : '#ffffff'; x.textAlign = 'center';
+    x.font = F(800, 26); x.fillText(DIAS_LARGOS[f.getDay()].slice(0, 3), 165, y + 46); x.font = F(900, 62); x.fillText(String(f.getDate()), 165, y + 108); x.font = F(700, 22); x.fillText(MESES[f.getMonth()].slice(0, 3).toUpperCase(), 165, y + 136); x.textAlign = 'left';
+    x.fillStyle = '#fff'; x.font = F(800, 52); x.fillText(`${d.desde} a ${d.hasta} hs`, 285, y + 66);
+    x.fillStyle = sub; x.font = F(500, 36); const act = d.rol === 'clases' && d.actividad ? `${d.actividad}${d.sede ? ' · ' + d.sede : ''}` : ROLES[d.rol]; x.fillText(act.length > 34 ? act.slice(0, 33) + '…' : act, 285, y + 118);
+  });
+  if (ds.length > 5) { x.fillStyle = sub; x.font = F(700, 34); x.fillText(`y ${ds.length - 5} más`, 80, 510 + 5 * (alto + 16) + 10); }
+  x.fillStyle = oscuro ? '#1f1e24' : '#c9343d'; caja(80, 1150, 920, 120, 30);
+  x.fillStyle = oscuro ? verde : '#ffffff'; x.font = F(900, 44); x.fillText('Ya quedó cargado en la app', 120, 1205);
+  x.fillStyle = oscuro ? '#ffffff' : '#ffe1e3'; x.font = F(500, 32); x.fillText('Lo ves en "Reemplazos" con tu próximo aviso', 120, 1248);
+  x.fillStyle = sub; x.font = F(500, 28); x.fillText('Washington 2558 · Coghlan', 80, 1318);
+}
+function abrirConfirmacion(docs) {
+  const ds = [...docs].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.desde.localeCompare(b.desde));
+  const r = ds[0], tel = telDe(r), nombre = r.reemplazoNombre || nom(r.reemplazo);
+  let tema = 'oscura';
+  const m = modal(`${cabModal('Confirmarle el reemplazo')}
+    <p class="sub"><b>${esc(nombre)}</b> cubre a ${esc(r.titularNombre || nom(r.titular))}. Mandale la confirmación por WhatsApp: el mensaje y la imagen ya están listos.</p>
+    <div class="difundir">
+      <div class="dif-col"><h4>Mensaje</h4>
+        <textarea id="cf-msj" rows="${Math.min(14, 6 + ds.length)}">${esc(textoConfirmacionVarias(ds))}</textarea>
+        <div class="acciones" style="justify-content:flex-start">${tel ? `<a class="btn ok" id="cf-wa" target="_blank" rel="noopener">Enviar por WhatsApp a ${esc(nombre.split(' ')[0])}</a>` : `<span class="sub">No tiene celular cargado: copiá el mensaje.</span>`}<button class="btn ghost sm" id="cf-copiar">Copiar mensaje</button></div></div>
+      <div class="dif-col"><h4>Imagen</h4>
+        <div class="seg" role="group" aria-label="Diseño"><button data-cf-tema="oscura" aria-pressed="true">Oscura</button><button data-cf-tema="roja" aria-pressed="false">Roja</button></div>
+        <canvas id="cf-img" width="1080" height="1350"></canvas>
+        <div class="acciones" style="justify-content:flex-start"><button class="btn sm" id="cf-compartir">Compartir imagen</button><button class="btn ghost sm" id="cf-bajar">Descargar</button></div>
+        <span class="sub">En el celular, "Compartir" la manda directo a su WhatsApp.</span></div>
+    </div>
+    <div class="modal-pie"><button class="btn ghost" data-cerrar>Listo</button></div>`, { ancho: true });
+  const msj = $('#cf-msj', m.el), wa = $('#cf-wa', m.el), cv = $('#cf-img', m.el);
+  const act = () => { if (wa) wa.href = waLink(tel, msj.value); }; msj.oninput = act; act();
+  $('#cf-copiar', m.el).onclick = () => copiar(msj.value, msj);
+  const pintar = () => { dibujarImagenConfirmacion(cv, ds, tema); $$('[data-cf-tema]', m.el).forEach(b => b.setAttribute('aria-pressed', b.dataset.cfTema === tema)); };
+  $$('[data-cf-tema]', m.el).forEach(b => b.onclick = () => { tema = b.dataset.cfTema; pintar(); });
+  (document.fonts?.load('900 40px Archivo') || Promise.resolve()).then(pintar, pintar); pintar();
+  const nombreArchivo = `confirmado-${slugSimple(nombre)}-${r.fecha}.png`;
+  const archivo = () => new Promise(res => cv.toBlob(b => res(new File([b], nombreArchivo, { type: 'image/png' })), 'image/png'));
+  const bajar = async () => { const f = await archivo(); const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = nombreArchivo; a.click(); };
+  $('#cf-bajar', m.el).onclick = bajar;
+  $('#cf-compartir', m.el).onclick = async () => { const f = await archivo(); if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], text: msj.value }); } catch { /* canceló */ } } else { await bajar(); toast('Imagen descargada: adjuntala en WhatsApp'); } };
+}
+
 // ---------- Corrección automática de la grilla ----------
 // Las clases duran 1 hora: si quedó cargada una clase de varias horas (de antes, o a mano) se parte sola
 // en clases de 1 hora, y si una persona tiene la misma clase repetida a la misma hora se deja una sola.
@@ -1258,6 +1337,7 @@ function cambioDeProfe(c, nuevo, sel) {
       const n = { fecha: f, dia: c.dia, desde: c.desde, hasta: c.hasta, rol: 'clases', actividad: c.actividad, sede: c.sede, claseId: c.id, titular: c.profesor, ausenciaId: aid };
       if (!faltaCubrir(n, S.reemplazos).length) { hecho = false; m.cerrar(); return toast('Ese día ya está cubierto', true); }
       await agregar('reemplazos', docReemplazo(n, { reemplazo: nuevo, reemplazoNombre: nom(nuevo) }));
+      pedirConfirmacion([docReemplazo(n, { reemplazo: nuevo, reemplazoNombre: nom(nuevo) })]);
       hecho = false; m.cerrar(); // la lista vuelve a mostrar al titular
       toast(`${nom(nuevo).split(' ')[0]} reemplaza a ${nom(c.profesor).split(' ')[0]} el ${fechaCorta(f).slice(0, 5)}. Después vuelve ${nom(c.profesor).split(' ')[0]}.`);
     } catch (e) { console.error(e); toast('No se pudo guardar', true); }
@@ -1698,7 +1778,7 @@ function vReemplazos(v) {
             <td class="mono">${n.generico ? '<span class="pill pendiente">a confirmar</span>' : `${n.desde}–${n.hasta}`}</td>
             <td>${esc(n.rol === 'clases' ? queCubre(n) : ROL_CORTO[n.rol])}</td>
             <td class="td-cubre">${quienesCubren(n)}${n.falta.length && n.rs.length ? ` <span class="pill sin">falta <span class="mono">${n.falta.map(x => x.join('–')).join(', ')}</span></span>` : ''}
-              ${n.falta.length ? `${selectorCubre(n)}<button class="btn sm ghost" data-difundir="${ndDe(n)}" title="Pedir por WhatsApp" aria-label="Pedir por WhatsApp">📣</button>` : `${n.rs.filter(r => !esLibre(r) && ((!r.externo && P(r.reemplazo)?.telefono) || r.reemplazoTel)).map(r => `<a class="btn sm ghost" target="_blank" rel="noopener" href="${waLink(!r.externo ? P(r.reemplazo).telefono : r.reemplazoTel, textoConfirmacion(n, nomR(r)))}" title="Confirmarle por WhatsApp">✓ WhatsApp</a>`).join('')}<button class="btn sm ghost" data-quitar-todos="${n.rs.map(r => r.id).join(',')}">Quitar</button>`}</td></tr>`).join('')}</tbody></table></div>` : ''}
+              ${n.falta.length ? `${selectorCubre(n)}<button class="btn sm ghost" data-difundir="${ndDe(n)}" title="Pedir por WhatsApp" aria-label="Pedir por WhatsApp">📣</button>` : `${n.rs.filter(r => !esLibre(r)).map(r => `<button class="btn sm ghost" data-confirmar="${regConfirmar([r])}" title="Mandarle la confirmación">✓ Confirmarle</button>`).join('')}<button class="btn sm ghost" data-quitar-todos="${n.rs.map(r => r.id).join(',')}">Quitar</button>`}</td></tr>`).join('')}</tbody></table></div>` : ''}
         </div>`;
       }).join('') : '<div class="todo-ok">✓ No hay nada para cubrir</div>'}`;
     $$('[data-abrir]', v).forEach(b => b.onclick = () => { const e = b.dataset.abrir; S.abiertos.has(e) ? S.abiertos.delete(e) : S.abiertos.add(e); render(); });
@@ -1747,8 +1827,10 @@ async function asignarExterno(n, id) {
   const x = id === '__libre' ? { id: 'externo:queda-libre', nombre: 'Queda libre (sin profe)', tel: '' } : EXT(id);
   if (!x) return toast('No encontré a esa persona en Externos', true);
   const quien = { reemplazo: x.id, reemplazoNombre: x.nombre, reemplazoTel: x.tel || '', externo: true };
-  try { await lote(piezas.map(([d, h]) => ({ c: 'reemplazos', id: Math.random().toString(36).slice(2, 14), data: docReemplazo(n, quien, d || n.desde, h || n.hasta) }))); }
+  const docsExt = piezas.map(([d, h]) => docReemplazo(n, quien, d || n.desde, h || n.hasta));
+  try { await lote(docsExt.map(data => ({ c: 'reemplazos', id: Math.random().toString(36).slice(2, 14), data }))); }
   catch { return toast('No se pudo asignar', true); }
+  if (id !== '__libre') pedirConfirmacion(docsExt);
   toast(id === '__libre' ? `${piezas.map(p => p.join('–')).join(', ')} queda sin profe a propósito` : `${x.nombre} (externo) cubre ${queCubre(n)} el ${fechaCorta(n.fecha).slice(0, 5)}`);
 }
 // Historial: quién cubrió, a quién, cuándo y cuántas horas (staff y externos)
@@ -1798,7 +1880,7 @@ function htmlNecesidad(n) {
   const partes = rs.length ? `<div class="lista">${rs.map(r => {
     const q = !r.externo && P(r.reemplazo), tel = q?.telefono || r.reemplazoTel;
     return `<div class="item fila-est ${estadoR(r)}"><span>${esLibre(r) ? `De <b class="mono">${r.desde} a ${r.hasta}</b> queda <b>sin profe</b>` : `<b>${esc(nomR(r))}</b>${r.externo ? ' <span class="pill ext">externo</span>' : ''} cubre a ${esc(pilaTit)} de <b class="mono">${r.desde} a ${r.hasta}</b>`}</span>
-      <div class="acciones">${tel && !esLibre(r) ? `<a class="btn sm ghost" target="_blank" rel="noopener" href="${waLink(tel, textoConfirmacion({ ...n, desde: r.desde, hasta: r.hasta }, nomR(r)))}">Confirmarle por WhatsApp</a>` : ''}<button class="btn sm ghost" data-quitar-r="${r.id}">Quitar</button></div></div>`;
+      <div class="acciones">${!esLibre(r) ? `<button class="btn sm ghost" data-confirmar="${regConfirmar([r])}">✓ Confirmarle</button>` : ''}<button class="btn sm ghost" data-quitar-r="${r.id}">Quitar</button></div></div>`;
   }).join('')}</div>` : '';
   if (!falta.length) return `<div class="nec">${cab}${barra}${partes}</div>`;
 
@@ -1844,8 +1926,10 @@ async function asignarPartes(n, quienTxt, horas) {
   // Horas seguidas van juntas: 07–08 y 08–09 = 07–09
   const bl = [];
   for (const [d, h] of horas.sort((a, b) => min(a[0]) - min(b[0]))) { const l = bl[bl.length - 1]; if (l && l[1] === d) l[1] = h; else bl.push([d, h]); }
-  try { await lote(bl.map(([d, h]) => ({ c: 'reemplazos', id: Math.random().toString(36).slice(2, 14), data: docReemplazo(n, quien, d, h) }))); }
+  const docsP = bl.map(([d, h]) => docReemplazo(n, quien, d, h));
+  try { await lote(docsP.map(data => ({ c: 'reemplazos', id: Math.random().toString(36).slice(2, 14), data }))); }
   catch { return toast('No se pudo asignar', true); }
+  pedirConfirmacion(docsP);
   toast(`${quien.reemplazoNombre.split(' ')[0]} cubre de ${bl.map(([d, h]) => `${d} a ${h}`).join(' y ')}`);
 }
 
@@ -1864,6 +1948,7 @@ async function asignar(n, email) {
   const docs = piezas.map(([d, h]) => docReemplazo(n, quien, d, h));
   const doc = docs[0];
   try { await lote(docs.map(data => ({ c: 'reemplazos', id: Math.random().toString(36).slice(2, 14), data }))); } catch { return toast('No se pudo asignar', true); }
+  pedirConfirmacion(docs);
   toast(`${nombreCompleto(q)} cubre ${queCubre(n)} el ${fechaCorta(n.fecha)}${parcial ? ' (' + piezas.map(x => x.join('–')).join(', ') + ')' : ''}`);
   if (parcial) return;
   // ¿Puede cubrir también las demás iguales de esta ausencia?
@@ -1915,7 +2000,7 @@ function asignarManual(n) {
       quien = { reemplazo: sel.value, reemplazoNombre: nom(sel.value) };
     }
     try { await agregar('reemplazos', docReemplazo(n, quien, desde, hasta)); } catch { return toast('No se pudo asignar', true); }
-    m.cerrar();
+    m.cerrar(); pedirConfirmacion([docReemplazo(n, quien, desde, hasta)]);
     toast(`${quien.reemplazoNombre} cubre de ${desde} a ${hasta} el ${fechaCorta(n.fecha)}`);
   };
 }

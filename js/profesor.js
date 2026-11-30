@@ -168,8 +168,20 @@ function renderPrincipal(p) {
   const hoyAg = ag.filter(s => s.dia === new Date().getDay());
   const dentro = ult?.tipo === 'entrada';
 
+  // Aviso arriba de todo: el próximo reemplazo que le toca (los de hoy que ya terminaron no cuentan)
+  const ahoraHM = `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
+  const porVenir = cubro.filter(r => r.fecha > h || r.hasta > ahoraHM);
+  const prox = porVenir[0], manana = iso(sumarDias(new Date(), 1));
+  const cuando = r => r.fecha === h ? 'HOY' : r.fecha === manana ? 'MAÑANA' : fechaLarga(r.fecha);
+  const alerta = prox ? `<div class="alerta-rem ${prox.fecha === h ? 'hoy' : prox.fecha === manana ? 'manana' : ''}">
+      <span class="ar-ico">🔔</span>
+      <div><span class="eyebrow">Tu próximo reemplazo</span>
+        <b>${cuando(prox)} · <span class="mono">${prox.desde} a ${prox.hasta} hs</span></b>
+        <span>${esc(queCubre(prox))} · en lugar de ${esc((prox.titularNombre || prox.titular).split(' ')[0])}</span>
+        ${porVenir.length > 1 ? `<span class="sub">Tenés ${porVenir.length} reemplazos por delante. Los ves todos en "Reemplazos".</span>` : ''}</div></div>` : '';
   app.innerHTML = barra() + `<main>
     <div class="cab"><div><span class="eyebrow">${fechaLarga(h)}</span><h1>Hola, ${esc(p.nombre)}</h1></div></div>
+    ${alerta}
     ${ayudaInstalar()}
 
     <div class="panel" style="gap:14px" id="p-fichar">
