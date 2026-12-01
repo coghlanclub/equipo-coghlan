@@ -1,6 +1,6 @@
 // Formulario de ficha / censo. Lo usa el profe (alta y edición) y la gerencia.
-import { esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, ACTIVIDADES_BASE, SEDES, HORARIO_CLUB, dentroHorarioClub, min, sumarMin, enClasesDeUnaHora, SIN_CORREO, sinCorreo, slug, pinAleatorio, FRANJAS, FRANJAS_HORA } from './logica.js';
-import { $, $$, toast } from './ui.js';
+import { esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, ACTIVIDADES_BASE, SEDES, HORARIO_CLUB, dentroHorarioClub, min, sumarMin, enClasesDeUnaHora, SIN_CORREO, sinCorreo, slug, pinAleatorio, FRANJAS, FRANJAS_HORA } from './logica.js?v=202612012030';
+import { $, $$, toast } from './ui.js?v=202612012030';
 
 // modo: 'profe' (las clases quedan declaradas para que gerencia apruebe) o 'gerencia' (asigna directo)
 export function htmlFormFicha(p = {}, { modo = 'profe', clases = [] } = {}) {

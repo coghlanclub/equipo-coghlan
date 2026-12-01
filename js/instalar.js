@@ -1,6 +1,6 @@
 // Guardar la app en la pantalla de inicio: detecta el celular y el navegador y muestra los pasos con dibujos.
 // En iPhone la app guardada no comparte datos con Safari, así que conviene guardarla ANTES de entrar.
-import { $, modal, cabModal, copiar, toast } from './ui.js';
+import { $, modal, cabModal, copiar, toast } from './ui.js?v=202612012030';
 
 const ua = navigator.userAgent;
 export const esIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

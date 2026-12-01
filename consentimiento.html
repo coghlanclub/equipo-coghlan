@@ -43,7 +43,7 @@
   </div>
 </div>
 <script type="module">
-  import { TITULO, VERSION, DECLARACION, LEYENDA, htmlConsentimiento } from './js/consentimiento.js';
+  import { TITULO, VERSION, DECLARACION, LEYENDA, htmlConsentimiento } from './js/consentimiento.js?v=202612012030';
   document.getElementById('titulo').textContent = TITULO;
   document.getElementById('version').textContent = `Ley 25.326 de Protección de los Datos Personales · versión ${VERSION}`;
   document.getElementById('texto').innerHTML = htmlConsentimiento(s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])))

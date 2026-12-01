@@ -1,5 +1,5 @@
 // Datos de ejemplo para el modo demo (personas ficticias).
-import { GRILLA_BASE, agenda, seSolapan, iso, sumarDias, rangoFechas, deIso, min, hhmm, mesDe, necesidades, candidatos, cubierto } from './logica.js';
+import { GRILLA_BASE, agenda, seSolapan, iso, sumarDias, rangoFechas, deIso, min, hhmm, mesDe, necesidades, candidatos, cubierto } from './logica.js?v=202612012030';
 
 const T = (dias, desde, hasta, rol) => dias.map(dia => ({ dia, desde, hasta, rol }));
 const LV = [1, 2, 3, 4, 5];

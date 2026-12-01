@@ -1,6 +1,6 @@
 // Piezas de interfaz compartidas.
-import { DEMO, entrar, demoReiniciar, demoSembrado, demoSembrar } from './datos.js';
-import { esc, ROLES, ROL_CORTO, DIAS, DIAS_LABORABLES, nombreCompleto, iniciales, waLink, horasSemanales, agenda, bloquesAgenda, sinCorreo, tokenAleatorio, FRANJAS, DIAS_CORTOS, fechaCorta } from './logica.js';
+import { DEMO, entrar, demoReiniciar, demoSembrado, demoSembrar } from './datos.js?v=202612012030';
+import { esc, ROLES, ROL_CORTO, DIAS, DIAS_LABORABLES, nombreCompleto, iniciales, waLink, horasSemanales, agenda, bloquesAgenda, sinCorreo, tokenAleatorio, FRANJAS, DIAS_CORTOS, fechaCorta } from './logica.js?v=202612012030';
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -81,7 +81,7 @@ function errorLogin(e) {
 // Prepara datos de ejemplo y la cinta de "modo demo"
 export async function prepararDemo() {
   if (!DEMO) return;
-  if (!demoSembrado()) { const { datosDemo } = await import('./demo-datos.js'); demoSembrar(datosDemo()); }
+  if (!demoSembrado()) { const { datosDemo } = await import('./demo-datos.js?v=202612012030'); demoSembrar(datosDemo()); }
   const c = document.createElement('div');
   c.className = 'demo-cinta';
   c.innerHTML = 'MODO DEMO · datos de ejemplo guardados solo en este navegador · <button id="demo-reset">Reiniciar demo</button>';

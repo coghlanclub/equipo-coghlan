@@ -1,17 +1,17 @@
 globalThis.__app = 'profe';
-import { DEMO, AHORA, alCambiarUsuario, salir, obtener, escuchar, escucharDoc, guardar, actualizar, agregar, borrar } from './datos.js';
+import { DEMO, AHORA, alCambiarUsuario, salir, obtener, escuchar, escucharDoc, guardar, actualizar, agregar, borrar } from './datos.js?v=202612012030';
 import {
   esc, hoy, mesDe, MESES, ESTADOS, rangoTexto, diasEntre, textoDias, fechaLarga, nombreCompleto, mailto, mailSolicitud, jornadas, agenda,
   horaDe, fmtMin, ms, queCubre, TOLERANCIA_TARDE, hhmm, deIso, sumarDias, iso, modeloDispositivo, fechaCorta, bloquesAgenda,
-} from './logica.js';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlAgenda, idDispositivo } from './ui.js';
-import { ayudaInstalar, iosEnNavegador } from './instalar.js';
-import { censoProfe } from './censo-form.js';
-import { htmlConsentimiento } from './consentimiento.js';
-import { flujoFichar, fichajesDeHoy } from './fichaje.js';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js';
-import { waLink } from './logica.js';
-import { botonGuia, registrarGuia } from './guia.js';
+} from './logica.js?v=202612012030';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlAgenda, idDispositivo } from './ui.js?v=202612012030';
+import { ayudaInstalar, iosEnNavegador } from './instalar.js?v=202612012030';
+import { censoProfe } from './censo-form.js?v=202612012030';
+import { htmlConsentimiento } from './consentimiento.js?v=202612012030';
+import { flujoFichar, fichajesDeHoy } from './fichaje.js?v=202612012030';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612012030';
+import { waLink } from './logica.js?v=202612012030';
+import { botonGuia, registrarGuia } from './guia.js?v=202612012030';
 
 const app = $('#app');
 let censo = null; // censo abierto (completando o corrigiendo la ficha)
