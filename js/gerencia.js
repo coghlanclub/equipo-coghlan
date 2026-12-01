@@ -64,7 +64,7 @@ function suscribirMes() { unMes(); unMes = escuchar('fichajes', [['mes', '==', S
 const P = email => S.personal.find(p => p.email === email);
 const nom = email => { const p = P(email); return p ? nombreCompleto(p) : email; };
 // Quien cubre puede no estar en el sistema (reemplazo "externo": solo nombre y teléfono)
-const nomR = r => r.externo ? r.reemplazoNombre : nom(r.reemplazo);
+const nomR = r => (r.externo ? r.reemplazoNombre : nom(r.reemplazo)) || r.reemplazoNombre || 'Sin nombre';
 // "Franco Díaz" o, si lo cubren por partes, "Franco Díaz 12:00–13:00 · Cris 13:00–17:00"
 const nomsTurno = n => { const rs = reemplazosDe(n, S.reemplazos); return rs.map(r => nomR(r) + (rs.length > 1 || r.desde !== n.desde || r.hasta !== n.hasta ? ` ${r.desde}–${r.hasta}` : '')).join(' · '); };
 const activos = () => S.personal.filter(activo);
@@ -99,7 +99,7 @@ function externos() {
     if (lista.some(x => x.id === r.reemplazo)) continue;
     lista.push({ id: r.reemplazo, nombre: r.reemplazoNombre || 'Sin nombre', tel: r.reemplazoTel || '', acts: [queAct(r)].filter(Boolean), disp: '', auto: true });
   }
-  return lista.filter(x => !x.oculto).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  return lista.filter(x => !x.oculto && x.id).map(x => ({ ...x, nombre: x.nombre || 'Sin nombre', acts: x.acts || [] })).sort((a, b) => a.nombre.localeCompare(b.nombre));
 }
 const EXT = id => externos().find(x => x.id === id) || (S.externos || []).find(x => x.id === id);
 async function guardarExternos(lista) { await guardar('config', 'externos', { lista: lista.map(({ auto, ...x }) => x) }); }
@@ -692,8 +692,11 @@ function pintar() { cancelAnimationFrame(raf); raf = requestAnimationFrame(rende
 function render() {
   if (!S.user || !S.listo) return;
   const y = scrollY;
-  const cuentas = { censo: estadoCenso().filas.filter(f => f.estado === 'por-aprobar').length, personal: pendientesFicha().length + pedidosCelular().length, vacaciones: pendientesAus().length, reemplazos: sinCubrir14().length };
-  const ext = externos().length;
+  let cuentas = {}, ext = 0;
+  try {
+    cuentas = { censo: estadoCenso().filas.filter(f => f.estado === 'por-aprobar').length, personal: pendientesFicha().length + pedidosCelular().length, vacaciones: pendientesAus().length, reemplazos: sinCubrir14().length };
+    ext = externos().length;
+  } catch (e) { mostrarError('encabezado', e); }
   app.innerHTML = `<header class="barra"><div class="barra-in">
       <a class="marca" href="gerencia.html">coghlan<b>club</b><small>Gerencia</small></a>
       <div class="der">${botonGuia()}<span class="sub" style="font-size:.8rem">${esc(S.user.email)}</span><button class="btn sm ghost" id="salir">Salir</button></div></div>
@@ -701,11 +704,21 @@ function render() {
   </header><main id="vista"></main>`;
   $('#salir').onclick = () => salir();
   $$('[data-tab]').forEach(b => b.onclick = () => irA(b.dataset.tab));
-  montarAsistente();
-  corregirGrilla();
-  ({ hoy: vHoy, censo: vCenso, personal: vPersonal, externos: vExternos, grilla: vGrilla, vacaciones: vVacaciones, reemplazos: vReemplazos, asistencia: vAsistencia, ajustes: vAjustes })[S.tab]($('#vista'));
+  // Si algo falla, la pantalla no queda en negro: se muestra el error y el resto sigue andando
+  try { montarAsistente(); } catch (e) { mostrarError('asistente', e); }
+  try { corregirGrilla(); } catch (e) { mostrarError('correcciones automáticas', e); }
+  try { ({ hoy: vHoy, censo: vCenso, personal: vPersonal, externos: vExternos, grilla: vGrilla, vacaciones: vVacaciones, reemplazos: vReemplazos, asistencia: vAsistencia, ajustes: vAjustes })[S.tab]($('#vista')); }
+  catch (e) { console.error(e); $('#vista').innerHTML = `<div class="aviso mal"><div><b>No se pudo mostrar esta pantalla</b><span>Probá otra solapa de arriba. Si sigue, mandale una captura de este recuadro a quien te ayuda con la app.</span><span class="mono" style="overflow-wrap:anywhere">${esc(e?.message || String(e))}${e?.stack ? ' · ' + esc(e.stack.split('\n').slice(1, 3).join(' · ').replace(/https?:\/\/[^ ]*\//g, '')) : ''}</span></div></div>`; }
   scrollTo(0, y);
 }
+function mostrarError(donde, e) {
+  console.error(donde, e);
+  let b = document.getElementById('error-app');
+  if (!b) { b = document.createElement('div'); b.id = 'error-app'; b.className = 'aviso mal'; b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;max-width:720px;margin:0 auto'; document.body.appendChild(b); }
+  b.innerHTML = `<div><b>Algo falló (${esc(donde)})</b><span>La app sigue andando. Si se repite, mandá una captura de este recuadro.</span><span class="mono" style="overflow-wrap:anywhere">${esc(e?.message || String(e))}</span><button class="btn sm ghost" onclick="this.closest('#error-app').remove()">Cerrar</button></div>`;
+}
+addEventListener('error', e => { if (S.user) mostrarError('pantalla', e.error || e.message); });
+addEventListener('unhandledrejection', e => { if (S.user) mostrarError('guardado', e.reason); });
 function irA(tab) { S.tab = tab; history.replaceState(null, '', '#' + tab); render(); scrollTo(0, 0); }
 
 // ============================================================ HOY
