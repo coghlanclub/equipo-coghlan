@@ -4,7 +4,7 @@ import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, MESES, ESTADOS, SEDES, GRILLA_BASE, ACTIVIDADES_BASE,
   hoy, iso, deIso, mesDe, sumarDias, rangoTexto, diasDeTrabajo, textoDias, fechaLarga, fechaCorta, min, seSolapan, nombreCompleto, iniciales,
   activo, agenda, bloquesAgenda, resumenSemana, necesidades, tipoReemplazo, cubierto, reemplazosDe, faltaCubrir, candidatos, huecos, conflictos, ausenteEn, jornadas, resumenAsistencia,
-  horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
+  horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoRecordatorio, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
   faltasSinAviso, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
 } from './logica.js';
 import { enviarCorreo, envioAutomatico, destinos } from './correo.js';
@@ -297,6 +297,23 @@ function abrirDifundir(n0) {
   };
 }
 const slugSimple = t => sinTildes(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+// ---------- Recordatorio de la suplencia (hoy y mañana) ----------
+const recordatoriosPendientes = () => { const h = hoy(), m = iso(sumarDias(new Date(), 1)); return S.reemplazos.filter(r => (r.fecha === h || r.fecha === m) && !esLibre(r) && !r.recordado && r.id).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.desde.localeCompare(b.desde)); };
+function botonRecordar(r, grande = false) {
+  if (!r.id || esLibre(r) || r.fecha < hoy()) return '';
+  if (r.recordado) return `<span class="pill aprobada" title="Ya se le mandó el recordatorio">Recordado ✓</span>`;
+  const tel = telDe(r), cuando = r.fecha === hoy() ? 'hoy' : r.fecha === iso(sumarDias(new Date(), 1)) ? 'mañana' : '';
+  const txt = textoRecordatorio(r, nomR(r), cuando);
+  return tel ? `<a class="btn sm ${grande ? '' : 'ghost'}" target="_blank" rel="noopener" href="${waLink(tel, txt)}" data-recordado="${r.id}" title="Recordarle la suplencia por WhatsApp">🔔 Recordar</a>`
+    : `<button class="btn sm ghost" data-recordar-copiar="${r.id}" title="No tiene celular: copiá el mensaje">🔔 Copiar recordatorio</button>`;
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-recordado]');
+  if (a) actualizar('reemplazos', a.dataset.recordado, { recordado: Date.now() }).catch(() => {});
+  const c = e.target.closest('[data-recordar-copiar]');
+  if (c) { const r = S.reemplazos.find(x => x.id === c.dataset.recordarCopiar); if (r) { copiar(textoRecordatorio(r, nomR(r), r.fecha === hoy() ? 'hoy' : 'mañana')); actualizar('reemplazos', r.id, { recordado: Date.now() }).catch(() => {}); } }
+});
 
 // ---------- Confirmación a quien cubre: mensaje ya escrito + imagen ----------
 const CONF = new Map(); let confN = 0;
@@ -732,6 +749,10 @@ function vHoy(v) {
       return `<div class="item fila-est falta"><div><b>${n.fecha === h ? 'Hoy' : DIAS_CORTOS[n.dia] + ' ' + fechaCorta(n.fecha).slice(0, 5)} falta ${esc(nom(n.titular).split(' ')[0])}</b>
       <span class="sub">${ns.length} ${ns.length === 1 ? 'turno' : 'turnos'} sin cubrir · tocá uno para resolverlo</span></div>
       <div class="acciones">${ns.map(x => `<button class="btn sm" data-resolver="${regResolver(x)}">${x.generico ? 'A confirmar' : `<span class="mono">${faltaCubrir(x, S.reemplazos)[0]?.[0] || x.desde}</span>&nbsp;${esc(x.rol === 'clases' ? x.actividad : ROL_CORTO[x.rol])}`}</button>`).join('')}</div></div>`; }),
+    // Recordar las suplencias de hoy y mañana a quien cubre
+    ...recordatoriosPendientes().map(r => `<div class="item fila-est ${r.externo ? 'ext' : 'stf'}"><div><b>🔔 Recordale a ${esc(nomR(r).split(' ')[0])} la suplencia de ${r.fecha === h ? 'HOY' : 'MAÑANA'}</b>
+      <span class="sub"><span class="mono">${r.desde}–${r.hasta}</span> · ${esc(queCubre(r))} · en lugar de ${esc((r.titularNombre || nom(r.titular)).split(' ')[0])}</span></div>
+      <div class="acciones">${botonRecordar(r, true)}</div></div>`),
     // Alguien quiere entrar desde otro celular
     ...pedidosCelular().map(p => `<div class="item fila-est pend"><div><b>${esc(nombreCompleto(p))} quiere usar otro celular</b><span class="sub">Nuevo: ${esc(p.pedidoDispositivo.modelo || 'celular nuevo')} · hoy tiene ${esc(p.dispositivoModelo || 'otro celular')}</span></div>
       <div class="acciones"><button class="btn sm ok" data-hab-hoy="${esc(p.email)}">Habilitar</button></div></div>`),
@@ -1857,7 +1878,7 @@ function vReemplazos(v) {
             <td class="mono">${n.generico ? '<span class="pill pendiente">a confirmar</span>' : `${n.desde}–${n.hasta}`}</td>
             <td>${esc(n.rol === 'clases' ? queCubre(n) : ROL_CORTO[n.rol])}</td>
             <td class="td-cubre">${quienesCubren(n)}${n.falta.length && n.rs.length ? ` <span class="pill sin">falta <span class="mono">${n.falta.map(x => x.join('–')).join(', ')}</span></span>` : ''}
-              ${n.falta.length ? `${selectorCubre(n)}<button class="btn sm ghost" data-difundir="${ndDe(n)}" title="Pedir por WhatsApp" aria-label="Pedir por WhatsApp">📣</button>` : `${n.rs.filter(r => !esLibre(r)).map(r => `<button class="btn sm ghost" data-confirmar="${regConfirmar([r])}" title="Mandarle la confirmación">✓ Confirmarle</button>`).join('')}<button class="btn sm ghost" data-quitar-todos="${n.rs.map(r => r.id).join(',')}">Quitar</button>`}</td></tr>`).join('')}</tbody></table></div>` : ''}
+              ${n.falta.length ? `${selectorCubre(n)}<button class="btn sm ghost" data-difundir="${ndDe(n)}" title="Pedir por WhatsApp" aria-label="Pedir por WhatsApp">📣</button>` : `${n.rs.filter(r => !esLibre(r)).map(r => `<button class="btn sm ghost" data-confirmar="${regConfirmar([r])}" title="Mandarle la confirmación">✓ Confirmarle</button>${botonRecordar(r)}`).join('')}<button class="btn sm ghost" data-quitar-todos="${n.rs.map(r => r.id).join(',')}">Quitar</button>`}</td></tr>`).join('')}</tbody></table></div>` : ''}
         </div>`;
       }).join('') : '<div class="todo-ok">✓ No hay nada para cubrir</div>'}`;
     $$('[data-abrir]', v).forEach(b => b.onclick = () => { const e = b.dataset.abrir; S.abiertos.has(e) ? S.abiertos.delete(e) : S.abiertos.add(e); render(); });
@@ -1959,7 +1980,7 @@ function htmlNecesidad(n) {
   const partes = rs.length ? `<div class="lista">${rs.map(r => {
     const q = !r.externo && P(r.reemplazo), tel = q?.telefono || r.reemplazoTel;
     return `<div class="item fila-est ${estadoR(r)}"><span>${esLibre(r) ? `De <b class="mono">${r.desde} a ${r.hasta}</b> queda <b>sin profe</b>` : `<b>${esc(nomR(r))}</b>${r.externo ? ' <span class="pill ext">externo</span>' : ''} cubre a ${esc(pilaTit)} de <b class="mono">${r.desde} a ${r.hasta}</b>`}</span>
-      <div class="acciones">${!esLibre(r) ? `<button class="btn sm ghost" data-confirmar="${regConfirmar([r])}">✓ Confirmarle</button>` : ''}<button class="btn sm ghost" data-quitar-r="${r.id}">Quitar</button></div></div>`;
+      <div class="acciones">${!esLibre(r) ? `<button class="btn sm ghost" data-confirmar="${regConfirmar([r])}">✓ Confirmarle</button>${botonRecordar(r)}` : ''}<button class="btn sm ghost" data-quitar-r="${r.id}">Quitar</button></div></div>`;
   }).join('')}</div>` : '';
   if (!falta.length) return `<div class="nec">${cab}${barra}${partes}</div>`;
 

@@ -421,6 +421,12 @@ export function textoReemplazoVarias(g, p) {
   if (g.filas.length === 1) return textoReemplazo({ ...g, ...g.filas[0] }, p);
   return `Hola ${(p.nombre || '').split(' ')[0]}, ¿cómo estás?\nTe escribo de la gerencia de Coghlan Club. Necesitamos cubrir ${queVarias(g)} estos días:\n\n${g.filas.map(filaMsj).join('\n')}\n\n¿Podés tomar alguno? Avisame cuáles y te los confirmo. ¡Muchas gracias!`;
 }
+// Recordatorio de la suplencia (el día antes o el mismo día)
+export function textoRecordatorio(r, nombre, cuando) {
+  const que = r.rol === 'clases' && r.actividad ? `*${r.actividad}*${r.sede ? ' en el ' + r.sede : ''}` : `*${ROLES[r.rol]}*`;
+  const dia = cuando === 'hoy' ? '*hoy*' : cuando === 'mañana' ? `*mañana ${fechaLarga(r.fecha).replace(/^./, c => c.toLowerCase())}*` : `el *${fechaLarga(r.fecha).replace(/^./, c => c.toLowerCase())}*`;
+  return `Hola ${(nombre || '').split(' ')[0]} 👋\nTe recuerdo la suplencia: ${dia} cubrís ${que} de *${r.desde} a ${r.hasta} hs*, en lugar de ${(r.titularNombre || '').split(' ')[0] || 'tu compañero'}.\nCualquier cosa, avisame. ¡Gracias!\n_Gerencia · Coghlan Club_`;
+}
 export function textoConfirmacion(n, nombre) {
   return `¡Gracias, ${(nombre || '').split(' ')[0]}! 🙌\nTe confirmo el reemplazo: ${queMsj(n)}, *${diaMsj(n)} ${horaMsj(n)}*.\nYa quedó cargado en la app.`;
 }
