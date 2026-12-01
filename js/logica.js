@@ -445,7 +445,7 @@ export function faltasSinAviso(personal, clases, fichajes, ausencias, desde, has
   for (const f of rangoFechas(desde, hasta)) {
     const dia = deIso(f).getDay();
     for (const p of personal) {
-      if (!activo(p)) continue;
+      if (!activo(p) || p.noFicha) continue;
       if (p.creado && ms(p.creado) > deIso(f).getTime() + 86400000) continue;
       const ag = agenda(p, clases).filter(s => s.dia === dia);
       if (!ag.length || conEntrada.has(p.email + '|' + f) || ausenteEn(p.email, f, ausencias)) continue;

@@ -386,7 +386,68 @@ const PARCHES = [
   { id: 'gero-sala-lun-mie-19-21', quien: 'Gero', busca: p => ['gero', 'geronimo'].includes(sinTildes(p.nombre).split(' ')[0]),
     horarios: [{ dia: 1, desde: '19:00', hasta: '21:00', rol: 'musculacion' }, { dia: 3, desde: '19:00', hasta: '21:00', rol: 'musculacion' }],
     texto: 'lunes y miércoles de 19:00 a 21:00 en la sala de musculación' },
+  { id: 'gero-mudanza-2026-11-30', tipo: 'ausencia', despuesDe: 'gero-sala-lun-mie-19-21', quien: 'Gero',
+    busca: p => ['gero', 'geronimo'].includes(sinTildes(p.nombre).split(' ')[0]),
+    cubre: p => sinTildes(p.nombre).split(' ')[0] === 'franco', quienCubre: 'Franco',
+    ausencia: { tipo: 'ausencia', desde: '2026-11-30', hasta: '2026-11-30', motivo: 'Mudanza' },
+    texto: 'la ausencia del 30/11 (mudanza) quedó aprobada y cubierta por Franco' },
+  // Catalina (estaba en Externos) entra al staff y se queda con el Pilates de Gero; Gero toma Funcional mar y jue 18 hs (Anexo)
+  { id: 'catalina-pilates-gero-funcional', tipo: 'pase', despuesDe: 'gero-mudanza-2026-11-30', quien: 'Gero',
+    busca: p => ['gero', 'geronimo'].includes(sinTildes(p.nombre).split(' ')[0]), nueva: 'catalina',
+    texto: 'Catalina entró al staff con las clases de Pilates de Gero, y Gero tomó Funcional martes y jueves 18 hs' },
 ];
+// Una persona de Externos pasa al staff con las clases de una actividad de otro profe; el otro toma clases nuevas
+async function parchePase(x, hechos) {
+  const gero = unoSolo(S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p)), 'musculacion');
+  if (gero.length !== 1) { if (!avisoParche[x.id]) { avisoParche[x.id] = true; toast(`No pude hacer el cambio (${x.texto}): no encontré a ${x.quien}.`, true); } return; }
+  const g = gero[0];
+  // Catalina: si ya tiene ficha se usa esa; si no, se arma con los datos de Externos
+  let cat = S.personal.find(p => p.estado !== 'inactivo' && sinTildes(p.nombre).split(' ')[0] === x.nueva);
+  const ext = externos().find(e => sinTildes(e.nombre).split(' ')[0] === x.nueva) || (S.externos || []).find(e => sinTildes(e.nombre).split(' ')[0] === x.nueva);
+  if (!cat && !ext) { if (!avisoParche[x.id]) { avisoParche[x.id] = true; toast('No pude hacer el cambio: no encontré a Catalina en Externos ni en Staff.', true); } return; }
+  const ops = [];
+  if (!cat) {
+    const [nombre, ...ap] = ext.nombre.trim().split(/\s+/);
+    const email = `${slugSimple(ext.nombre).replace(/-/g, '.')}@sin-correo`;
+    const tel = (ext.tel || '').replace(/\D/g, '');
+    cat = { email, nombre, apellido: ap.join(' '), telefono: ext.tel || '', estado: 'activo', roles: ['clases'], actividades: [...new Set(['Pilates', ...(ext.acts || [])])].filter(a => a !== 'A confirmar'),
+      horarios: [], clasesDeclaradas: [], disponible: [], sinCelular: true, noFicha: true, pin: '', creado: AHORA, cargadaPorGerencia: true };
+    ops.push({ c: 'personal', id: email, data: cat });
+  } else ops.push({ c: 'personal', id: cat.email, data: { noFicha: true, roles: [...new Set([...(cat.roles || []), 'clases'])], actividades: [...new Set([...(cat.actividades || []), 'Pilates'])] }, merge: true });
+  // Ya no es externa
+  if (ext) ops.push({ c: 'config', id: 'externos', data: { lista: todosExt().map(({ auto, ...e }) => e.id === ext.id ? { ...e, oculto: true } : e) } });
+  // Pilates de Gero → Catalina
+  const pilates = S.clases.filter(c => c.profesor === g.email && /pilates/i.test(c.actividad));
+  pilates.forEach(c => ops.push({ c: 'clases', id: c.id, data: { profesor: cat.email, profesorNombre: nombreCompleto(cat) }, merge: true }));
+  // Funcional martes y jueves 18 hs (Anexo) → Gero
+  const funcional = S.clases.filter(c => c.sede === 'Anexo' && [2, 4].includes(c.dia) && c.desde === '18:00' && sinTildes(c.actividad) === 'funcional');
+  funcional.forEach(c => ops.push({ c: 'clases', id: c.id, data: { profesor: g.email, profesorNombre: nombreCompleto(g) }, merge: true }));
+  ops.push({ c: 'personal', id: g.email, data: { roles: [...new Set([...(g.roles || []), 'clases'])], actividades: [...new Set([...(g.actividades || []).filter(a => !/pilates/i.test(a)), 'Funcional'])],
+    clasesDeclaradas: [...new Set([...(g.clasesDeclaradas || []).filter(id => !pilates.some(c => c.id === id)), ...funcional.map(c => c.id)])] }, merge: true });
+  ops.push({ c: 'config', id: 'general', data: { parches: [...hechos, x.id] }, merge: true });
+  await lote(ops); hechos.push(x.id);
+  toast(`Listo: ${nombreCompleto(cat)} entró al staff con ${pilates.length} clase(s) de Pilates de ${g.nombre}, y ${g.nombre} tomó ${funcional.length} clase(s) de Funcional (mar y jue 18 hs). ${nombreCompleto(cat).split(' ')[0]} no ficha asistencia.`);
+}
+const unoSolo = (gente, rol) => { if (gente.length > 1) { const r = gente.filter(p => (p.roles || []).includes(rol) || (p.horarios || []).some(h => h.rol === rol)); if (r.length) return r; } return gente; };
+// Ausencia ya pasada y confirmada, con quien la cubrió
+async function parcheAusencia(x, hechos) {
+  const tit = unoSolo(S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p)), 'musculacion');
+  const cub = unoSolo(S.personal.filter(p => p.estado !== 'inactivo' && x.cubre(p)), 'musculacion');
+  if (tit.length !== 1 || cub.length !== 1) {
+    if (!avisoParche[x.id]) { avisoParche[x.id] = true; toast(`No pude cargar ${x.texto}: ${tit.length !== 1 ? `no encontré a ${x.quien}` : `no encontré a ${x.quienCubre}`} (o hay dos fichas con ese nombre).`, true); }
+    return;
+  }
+  const p = tit[0], q = cub[0], A = x.ausencia;
+  const ya = S.ausencias.find(a => a.email === p.email && a.estado !== 'rechazada' && a.desde <= A.desde && a.hasta >= A.hasta);
+  const id = ya ? ya.id : 'parche-' + x.id;
+  const aus = { email: p.email, nombre: nombreCompleto(p), ...A, estado: 'aprobada', creado: AHORA, respondida: AHORA, respondidaPor: S.user.email, cargadaPorGerencia: true };
+  const ops = [ya ? { c: 'ausencias', id, data: { estado: 'aprobada', motivo: ya.motivo || A.motivo }, merge: true } : { c: 'ausencias', id, data: aus }];
+  const quien = { reemplazo: q.email, reemplazoNombre: nombreCompleto(q) };
+  for (const n of necesidades({ ...aus, id }, p, S.clases)) for (const [d, h] of faltaCubrir(n, S.reemplazos)) ops.push({ c: 'reemplazos', id: `${id}-${n.fecha}-${d.replace(':', '')}`, data: docReemplazo(n, quien, d, h) });
+  ops.push({ c: 'config', id: 'general', data: { parches: [...hechos, x.id] }, merge: true });
+  await lote(ops); hechos.push(x.id);
+  toast(`Listo: ${nombreCompleto(p)}: ${x.texto}.`);
+}
 let avisoParche = {};
 async function aplicarParches() {
   const hechos = S.config.parches || [];
@@ -394,6 +455,9 @@ async function aplicarParches() {
   if (!pendientes.length) return;
   aplicandoParches = true;
   for (const x of pendientes) {
+    if (x.despuesDe && !hechos.includes(x.despuesDe)) continue;
+    if (x.tipo === 'ausencia') { try { await parcheAusencia(x, hechos); } catch (e) { console.error(e); } continue; }
+    if (x.tipo === 'pase') { try { await parchePase(x, hechos); } catch (e) { console.error(e); } continue; }
     let gente = S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p));
     // Si hay dos fichas con ese nombre, la que ya trabaja en la sala
     if (gente.length > 1) { const sala = gente.filter(p => (p.roles || []).includes('musculacion') || (p.horarios || []).some(h => h.rol === 'musculacion')); if (sala.length) gente = sala; }
@@ -651,7 +715,8 @@ function vHoy(v) {
     } else if (prim) {
       const t = ini != null ? minutosDelDia(prim.ts) - ini : 0;
       est = `<span class="pill ${ult.tipo === 'entrada' ? 'activo' : 'info'}">${ult.tipo === 'entrada' ? 'En el club' : 'Se fue ' + horaDe(ult.ts)}</span> <span class="mono ${t > TOLERANCIA_TARDE ? 'tarde' : 'sub'}">llegó ${horaDe(prim.ts)}${t > TOLERANCIA_TARDE ? ` (+${t}′)` : ''}</span>`;
-    } else if (ini != null && ahora > ini + TOLERANCIA_TARDE) est = '<span class="pill sin">No fichó</span>';
+    } else if (p.noFicha) est = '<span class="pill neutro">No ficha</span>';
+    else if (ini != null && ahora > ini + TOLERANCIA_TARDE) est = '<span class="pill sin">No fichó</span>';
     else est = '<span class="pill neutro">Todavía no llegó</span>';
     filas.push({ p, todos, ini: ini ?? 9999, est });
   }
@@ -1611,7 +1676,10 @@ function verAusencia(a) {
     ${p ? htmlContacto(p) : ''}
     ${a.estado !== 'rechazada' && necs.length ? `<div style="display:grid;gap:8px"><h4>Quién cubre</h4><div class="tabla-wrap"><table><thead><tr><th>Día</th><th>Horario</th><th>Qué</th><th>Cubre</th></tr></thead><tbody>
       ${necs.map(n => { const r = cubierto(n, S.reemplazos); return `<tr><td>${fechaCorta(n.fecha).slice(0, 5)} ${DIAS_CORTOS[n.dia]}</td><td class="mono">${n.desde}–${n.hasta}</td><td>${esc(n.rol === 'clases' ? queCubre(n) : ROL_CORTO[n.rol])}</td>
-        <td>${r ? `<b>${esc(nomsTurno(n))}</b>` : `${reemplazosDe(n, S.reemplazos).length ? `<b>${esc(nomsTurno(n))}</b> ` : ''}<span class="pill sin">${reemplazosDe(n, S.reemplazos).length ? 'Falta ' + faltaCubrir(n, S.reemplazos).map(x => x.join('–')).join(', ') : 'Sin cubrir'}</span>`}</td></tr>`; }).join('')}
+        <td>${r ? `<b>${esc(nomsTurno(n))}</b>` : `${reemplazosDe(n, S.reemplazos).length ? `<b>${esc(nomsTurno(n))}</b> ` : ''}<span class="pill sin">${reemplazosDe(n, S.reemplazos).length ? 'Falta ' + faltaCubrir(n, S.reemplazos).map(x => x.join('–')).join(', ') : 'Sin cubrir'}</span>
+          ${a.estado !== 'rechazada' ? `<select class="sel-cubrio" data-cubrio="${ndDe({ ...n, falta: [], rs: [] })}" aria-label="Quién cubrió"><option value="">${n.fecha < hoy() ? '¿Quién cubrió?' : '¿Quién cubre?'}</option>
+            <optgroup label="Staff">${activos().filter(x => x.email !== n.titular).sort((x, y) => nombreCompleto(x).localeCompare(nombreCompleto(y))).map(x => `<option value="${esc(x.email)}">${esc(nombreCompleto(x))}</option>`).join('')}</optgroup>
+            ${externos().length ? `<optgroup label="Externos">${externos().map(x => `<option value="ext|${esc(x.id)}">${esc(x.nombre)} · externo</option>`).join('')}</optgroup>` : ''}</select>` : ''}`}</td></tr>`; }).join('')}
     </tbody></table></div></div>` : ''}
     <div style="display:grid;gap:8px"><h4>Reemplazo que necesita</h4>${necs.length ? htmlTipoReemplazo(necs) : motivoSinReemplazo(a, p)}
       ${necs.some(n => n.generico) ? '<span class="sub">Los días que no figuran en su horario se piden igual, con el horario a confirmar. Revisá su ficha por si le falta cargar ese día.</span>' : ''}
@@ -1624,6 +1692,17 @@ function verAusencia(a) {
   $('#a-apr', m.el)?.addEventListener('click', () => { m.cerrar(); responder(a, true); });
   $('#a-rech', m.el)?.addEventListener('click', () => { m.cerrar(); responder(a, false); });
   $('#a-rem', m.el)?.addEventListener('click', () => { m.cerrar(); S.soloSinCubrir = true; irA('reemplazos'); });
+  // Quién cubrió (sirve para fechas pasadas: queda en el historial)
+  $$('[data-cubrio]', m.el).forEach(s => s.onchange = async () => {
+    if (!s.value) return;
+    const n = JSON.parse(s.dataset.cubrio), piezas = faltaCubrir(n, S.reemplazos);
+    const x = s.value.startsWith('ext|') ? EXT(s.value.slice(4)) : null, q = x ? null : P(s.value);
+    const quien = x ? { reemplazo: x.id, reemplazoNombre: x.nombre, reemplazoTel: x.tel || '', externo: true } : { reemplazo: q.email, reemplazoNombre: nombreCompleto(q) };
+    const docs = piezas.map(([d, h]) => docReemplazo(n, quien, d, h));
+    try { await lote(docs.map(data => ({ c: 'reemplazos', id: Math.random().toString(36).slice(2, 14), data }))); } catch { return toast('No se pudo guardar', true); }
+    m.cerrar(); toast(`${quien.reemplazoNombre.split(' ')[0]} ${n.fecha < hoy() ? 'cubrió' : 'cubre'} a ${nom(n.titular).split(' ')[0]} el ${fechaCorta(n.fecha).slice(0, 5)}`);
+    if (n.fecha >= hoy()) pedirConfirmacion(docs);
+  });
   $('#a-borrar', m.el).onclick = async () => {
     const rs = S.reemplazos.filter(r => r.ausenciaId === a.id);
     if (!(await confirmar(`¿Eliminar este registro${rs.length ? ` y sus ${rs.length} reemplazo(s) asignados` : ''}?`, { si: 'Eliminar', peligro: true }))) return;
@@ -2073,7 +2152,7 @@ function estadoAsis(p, f) {
 }
 function semanaAsistencia() {
   const l = lunesDe(new Date()), dias = DIAS_LABORABLES.map(d => iso(sumarDias(l, d - 1))), h = hoy();
-  const gente = activos().filter(p => agenda(p, S.clases).length).sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b)));
+  const gente = activos().filter(p => agenda(p, S.clases).length && !p.noFicha).sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b)));
   const est = Object.fromEntries(gente.map(p => [p.email, dias.map(f => estadoAsis(p, f))]));
   // Las faltas se cuentan hasta ayer (hoy todavía pueden llegar)
   const cuenta = k => Object.values(est).flatMap(xs => xs.filter((e, i) => e.k === k && (k !== 'falta' || dias[i] < h))).length;
