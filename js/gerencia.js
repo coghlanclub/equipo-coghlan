@@ -1,18 +1,18 @@
 globalThis.__app = 'gerencia';
-import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612012030';
+import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612071338';
 import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, MESES, ESTADOS, SEDES, GRILLA_BASE, ACTIVIDADES_BASE,
   hoy, iso, deIso, mesDe, sumarDias, rangoTexto, diasDeTrabajo, textoDias, fechaLarga, fechaCorta, min, seSolapan, nombreCompleto, iniciales,
   activo, agenda, bloquesAgenda, resumenSemana, necesidades, tipoReemplazo, cubierto, reemplazosDe, faltaCubrir, candidatos, huecos, conflictos, ausenteEn, jornadas, resumenAsistencia,
   horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoRecordatorio, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
   faltasSinAviso, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
-} from './logica.js?v=202612012030';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612012030';
-import { CORREO_GERENCIA } from './config.js?v=202612012030';
-import { listar } from './datos.js?v=202612012030';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612012030';
-import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612012030';
-import { botonGuia, registrarGuia } from './guia.js?v=202612012030';
+} from './logica.js?v=202612071338';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612071338';
+import { CORREO_GERENCIA } from './config.js?v=202612071338';
+import { listar } from './datos.js?v=202612071338';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612071338';
+import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612071338';
+import { botonGuia, registrarGuia } from './guia.js?v=202612071338';
 
 const app = $('#app');
 const TABS = [
@@ -412,6 +412,15 @@ const PARCHES = [
   { id: 'catalina-pilates-gero-funcional', tipo: 'pase', despuesDe: 'gero-mudanza-2026-11-30', quien: 'Gero',
     busca: p => ['gero', 'geronimo'].includes(sinTildes(p.nombre).split(' ')[0]), nueva: 'catalina',
     texto: 'Catalina entró al staff con las clases de Pilates de Gero, y Gero tomó Funcional martes y jueves 18 hs' },
+  // Lunes 7/12: falta Rodolfo (13 hs la cubre Lucas, 17 hs Gerónimo) y falta Bianca (reemplazo a asignar)
+  { id: 'rodolfo-2026-12-07', tipo: 'ausencia', quien: 'Rodolfo', busca: p => sinTildes(p.nombre).split(' ')[0] === 'rodolfo',
+    cubrePor: [{ desde: '13:00', nombre: 'Lucas', busca: p => sinTildes(p.nombre).split(' ')[0] === 'lucas' },
+      { desde: '17:00', nombre: 'Gerónimo', busca: p => ['gero', 'geronimo'].includes(sinTildes(p.nombre).split(' ')[0]) }],
+    ausencia: { tipo: 'ausencia', desde: '2026-12-07', hasta: '2026-12-07', motivo: '' },
+    texto: 'falta hoy 7/12: la clase de las 13 hs la cubre Lucas y la de las 17 hs Gerónimo' },
+  { id: 'bianca-2026-12-07', tipo: 'ausencia', quien: 'Bianca', busca: p => sinTildes(p.nombre).split(' ')[0] === 'bianca',
+    ausencia: { tipo: 'ausencia', desde: '2026-12-07', hasta: '2026-12-07', motivo: '' },
+    texto: 'falta hoy 7/12 (sus clases quedan en Reemplazos para asignar)' },
 ];
 // Una persona de Externos pasa al staff con las clases de una actividad de otro profe; el otro toma clases nuevas
 async function parchePase(x, hechos) {
@@ -447,23 +456,36 @@ async function parchePase(x, hechos) {
 }
 const unoSolo = (gente, rol) => { if (gente.length > 1) { const r = gente.filter(p => (p.roles || []).includes(rol) || (p.horarios || []).some(h => h.rol === rol)); if (r.length) return r; } return gente; };
 // Ausencia ya pasada y confirmada, con quien la cubrió
+// Ausencia (pasada o de hoy) con quién cubre: todo el día una persona (cubre), por horario (cubrePor) o nadie todavía
 async function parcheAusencia(x, hechos) {
-  const tit = unoSolo(S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p)), 'musculacion');
-  const cub = unoSolo(S.personal.filter(p => p.estado !== 'inactivo' && x.cubre(p)), 'musculacion');
-  if (tit.length !== 1 || cub.length !== 1) {
-    if (!avisoParche[x.id]) { avisoParche[x.id] = true; toast(`No pude cargar ${x.texto}: ${tit.length !== 1 ? `no encontré a ${x.quien}` : `no encontré a ${x.quienCubre}`} (o hay dos fichas con ese nombre).`, true); }
+  const buscar = (f, rol) => unoSolo(S.personal.filter(p => p.estado !== 'inactivo' && f(p)), rol);
+  const tit = buscar(x.busca, 'musculacion');
+  const faltan = [];
+  if (tit.length !== 1) faltan.push(x.quien);
+  const cub = x.cubre ? buscar(x.cubre, 'musculacion') : null;
+  if (cub && cub.length !== 1) faltan.push(x.quienCubre);
+  const porHora = (x.cubrePor || []).map(c => ({ ...c, gente: buscar(c.busca, 'clases') }));
+  porHora.filter(c => c.gente.length !== 1).forEach(c => faltan.push(c.nombre));
+  if (faltan.length) {
+    if (!avisoParche[x.id]) { avisoParche[x.id] = true; toast(`No pude cargar ${x.texto}: no encontré a ${faltan.join(' ni a ')} en Staff (o hay dos fichas con ese nombre).`, true); }
     return;
   }
-  const p = tit[0], q = cub[0], A = x.ausencia;
+  const p = tit[0], A = x.ausencia;
   const ya = S.ausencias.find(a => a.email === p.email && a.estado !== 'rechazada' && a.desde <= A.desde && a.hasta >= A.hasta);
   const id = ya ? ya.id : 'parche-' + x.id;
   const aus = { email: p.email, nombre: nombreCompleto(p), ...A, estado: 'aprobada', creado: AHORA, respondida: AHORA, respondidaPor: S.user.email, cargadaPorGerencia: true };
-  const ops = [ya ? { c: 'ausencias', id, data: { estado: 'aprobada', motivo: ya.motivo || A.motivo }, merge: true } : { c: 'ausencias', id, data: aus }];
-  const quien = { reemplazo: q.email, reemplazoNombre: nombreCompleto(q) };
-  for (const n of necesidades({ ...aus, id }, p, S.clases)) for (const [d, h] of faltaCubrir(n, S.reemplazos)) ops.push({ c: 'reemplazos', id: `${id}-${n.fecha}-${d.replace(':', '')}`, data: docReemplazo(n, quien, d, h) });
+  const ops = [ya ? { c: 'ausencias', id, data: { estado: 'aprobada', motivo: ya.motivo || A.motivo || '' }, merge: true } : { c: 'ausencias', id, data: aus }];
+  const quienDe = q => ({ reemplazo: q.email, reemplazoNombre: nombreCompleto(q) });
+  const sinCubrir = [];
+  for (const n of necesidades({ ...aus, id }, p, S.clases)) {
+    const ph = porHora.find(c => c.desde === n.desde);
+    const q = cub ? cub[0] : ph ? ph.gente[0] : null;
+    if (!q) { sinCubrir.push(`${n.desde} ${n.actividad || ROL_CORTO[n.rol]}`); continue; }
+    for (const [d, h] of faltaCubrir(n, S.reemplazos)) ops.push({ c: 'reemplazos', id: `${id}-${n.fecha}-${d.replace(':', '')}`, data: docReemplazo(n, quienDe(q), d, h) });
+  }
   ops.push({ c: 'config', id: 'general', data: { parches: [...hechos, x.id] }, merge: true });
   await lote(ops); hechos.push(x.id);
-  toast(`Listo: ${nombreCompleto(p)}: ${x.texto}.`);
+  toast(`Listo: ${nombreCompleto(p)}: ${x.texto}.${sinCubrir.length && (cub || porHora.length) ? ` Quedan sin cubrir: ${sinCubrir.join(', ')}.` : ''}`);
 }
 let avisoParche = {};
 async function aplicarParches() {
