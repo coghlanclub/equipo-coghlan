@@ -1,18 +1,18 @@
 globalThis.__app = 'gerencia';
-import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612071338';
+import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612101832';
 import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, MESES, ESTADOS, SEDES, GRILLA_BASE, ACTIVIDADES_BASE,
   hoy, iso, deIso, mesDe, sumarDias, rangoTexto, diasDeTrabajo, textoDias, fechaLarga, fechaCorta, min, seSolapan, nombreCompleto, iniciales,
   activo, agenda, bloquesAgenda, resumenSemana, necesidades, tipoReemplazo, cubierto, reemplazosDe, faltaCubrir, candidatos, huecos, conflictos, ausenteEn, jornadas, resumenAsistencia,
   horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoRecordatorio, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
   faltasSinAviso, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
-} from './logica.js?v=202612071338';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612071338';
-import { CORREO_GERENCIA } from './config.js?v=202612071338';
-import { listar } from './datos.js?v=202612071338';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612071338';
-import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612071338';
-import { botonGuia, registrarGuia } from './guia.js?v=202612071338';
+} from './logica.js?v=202612101832';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612101832';
+import { CORREO_GERENCIA } from './config.js?v=202612101832';
+import { listar } from './datos.js?v=202612101832';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612101832';
+import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612101832';
+import { botonGuia, registrarGuia } from './guia.js?v=202612101832';
 
 const app = $('#app');
 const TABS = [
@@ -1720,6 +1720,13 @@ function motivoSinReemplazo(a, p) {
   return '<p class="sub">El club está cerrado esos días (domingo): no hace falta reemplazo.</p>';
 }
 
+function fechaHora(ts) { if (!ts || ts.__ahora) return ''; const d = typeof ts === 'string' ? new Date(ts) : (typeof ts === 'object' && !ts.toMillis && !(ts instanceof Date) && ts.seconds != null) ? new Date(ts.seconds * 1000) : new Date(ms(ts)); if (isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return `${DIAS_CORTOS[d.getDay()]} ${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} a las ${z(d.getHours())}:${z(d.getMinutes())} hs`; }
+function cuandoPedido(a) {
+  const c = fechaHora(a.creado), r = fechaHora(a.respondida);
+  const quien = a.cargadaPorGerencia ? 'Cargado por gerencia' : 'Pedido por el profe';
+  return (c ? `<br><span class="sub">🕓 ${quien} el <b>${c}</b></span>` : '<br><span class="sub">🕓 Sin fecha de pedido registrada</span>')
+    + (r && !a.cargadaPorGerencia ? `<br><span class="sub">${a.estado === 'rechazada' ? 'Rechazado' : 'Aprobado'} el ${r}</span>` : '');
+}
 function verAusencia(a) {
   if (!a) return;
   const p = P(a.email);
@@ -1728,7 +1735,7 @@ function verAusencia(a) {
   const m = modal(`${cabModal(a.tipo === 'vacaciones' ? 'Vacaciones' : 'Ausencia')}
     <div class="persona"><div class="avatar">${esc(iniciales(p || { nombre: a.nombre }))}</div><div><b>${esc(a.nombre || nom(a.email))}</b><div>${p ? chipsRoles(p) : ''}</div></div>
       <span class="pill ${a.estado}" style="margin-left:auto">${ESTADOS[a.estado]}</span></div>
-    <p><b class="mono">${rangoTexto(a.desde, a.hasta)}${textoHoras(a) ? ' · ' + textoHoras(a) : ''}</b> · ${textoDias(a.desde, a.hasta, p, S.clases)}${a.motivo ? `<br><span class="sub">Motivo: ${esc(a.motivo)}</span>` : ''}${a.nota ? `<br><span class="sub">Nota de gerencia: ${esc(a.nota)}</span>` : ''}</p>
+    <p><b class="mono">${rangoTexto(a.desde, a.hasta)}${textoHoras(a) ? ' · ' + textoHoras(a) : ''}</b> · ${textoDias(a.desde, a.hasta, p, S.clases)}${a.motivo ? `<br><span class="sub">Motivo: ${esc(a.motivo)}</span>` : ''}${cuandoPedido(a)}${a.nota ? `<br><span class="sub">Nota de gerencia: ${esc(a.nota)}</span>` : ''}</p>
     ${p ? htmlContacto(p) : ''}
     ${a.estado !== 'rechazada' && necs.length ? `<div style="display:grid;gap:8px"><h4>Quién cubre</h4><div class="tabla-wrap"><table><thead><tr><th>Día</th><th>Horario</th><th>Qué</th><th>Cubre</th></tr></thead><tbody>
       ${necs.map(n => { const r = cubierto(n, S.reemplazos); return `<tr><td>${fechaCorta(n.fecha).slice(0, 5)} ${DIAS_CORTOS[n.dia]}</td><td class="mono">${n.desde}–${n.hasta}</td><td>${esc(n.rol === 'clases' ? queCubre(n) : ROL_CORTO[n.rol])}</td>

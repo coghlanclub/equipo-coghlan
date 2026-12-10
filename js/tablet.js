@@ -1,12 +1,12 @@
 globalThis.__app = 'qr';
 // Tablet de recepción: muestra el QR dinámico y los fichajes del día.
-import { DEMO, alCambiarUsuario, esAdmin, esRecepcion, salir, guardar, escuchar, listar } from './datos.js?v=202612071338';
-import { registrarFichaje } from './fichaje.js?v=202612071338';
-import { modal, cabModal } from './ui.js?v=202612071338';
-import { QR_SEGUNDOS } from './config.js?v=202612071338';
-import { esc, hoy, fechaLarga, horaDe, ms, tokenAleatorio, pad, nombreCompleto } from './logica.js?v=202612071338';
-import { $, pantallaLogin, prepararDemo, toast } from './ui.js?v=202612071338';
-import { botonGuia, registrarGuia } from './guia.js?v=202612071338';
+import { DEMO, alCambiarUsuario, esAdmin, esRecepcion, salir, guardar, escuchar, listar } from './datos.js?v=202612101832';
+import { registrarFichaje } from './fichaje.js?v=202612101832';
+import { modal, cabModal } from './ui.js?v=202612101832';
+import { QR_SEGUNDOS } from './config.js?v=202612101832';
+import { esc, hoy, fechaLarga, horaDe, ms, tokenAleatorio, pad, nombreCompleto } from './logica.js?v=202612101832';
+import { $, pantallaLogin, prepararDemo, toast } from './ui.js?v=202612101832';
+import { botonGuia, registrarGuia } from './guia.js?v=202612101832';
 
 const app = $('#app');
 await prepararDemo();

@@ -1,9 +1,9 @@
 globalThis.__app = 'profe';
 // Página a la que llega el profe si escanea el QR con la cámara del celular (fuera de la app).
-import { alCambiarUsuario, obtener } from './datos.js?v=202612071338';
-import { esc, hoy, fechaLarga, horaDe, nombreCompleto } from './logica.js?v=202612071338';
-import { $, pantallaLogin, prepararDemo, registrarApp } from './ui.js?v=202612071338';
-import { registrarFichaje, mensajeError, fichajesDeHoy } from './fichaje.js?v=202612071338';
+import { alCambiarUsuario, obtener } from './datos.js?v=202612101832';
+import { esc, hoy, fechaLarga, horaDe, nombreCompleto } from './logica.js?v=202612101832';
+import { $, pantallaLogin, prepararDemo, registrarApp } from './ui.js?v=202612101832';
+import { registrarFichaje, mensajeError, fichajesDeHoy } from './fichaje.js?v=202612101832';
 
 const app = $('#app');
 const token = new URLSearchParams(location.search).get('t');
