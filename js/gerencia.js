@@ -1,18 +1,18 @@
 globalThis.__app = 'gerencia';
-import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612101832';
+import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612142012';
 import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, MESES, ESTADOS, SEDES, GRILLA_BASE, ACTIVIDADES_BASE,
   hoy, iso, deIso, mesDe, sumarDias, rangoTexto, diasDeTrabajo, textoDias, fechaLarga, fechaCorta, min, seSolapan, nombreCompleto, iniciales,
   activo, agenda, bloquesAgenda, resumenSemana, necesidades, tipoReemplazo, cubierto, reemplazosDe, faltaCubrir, candidatos, huecos, conflictos, ausenteEn, jornadas, resumenAsistencia,
   horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoRecordatorio, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
   faltasSinAviso, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
-} from './logica.js?v=202612101832';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612101832';
-import { CORREO_GERENCIA } from './config.js?v=202612101832';
-import { listar } from './datos.js?v=202612101832';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612101832';
-import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612101832';
-import { botonGuia, registrarGuia } from './guia.js?v=202612101832';
+} from './logica.js?v=202612142012';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612142012';
+import { CORREO_GERENCIA } from './config.js?v=202612142012';
+import { listar } from './datos.js?v=202612142012';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612142012';
+import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612142012';
+import { botonGuia, registrarGuia } from './guia.js?v=202612142012';
 
 const app = $('#app');
 const TABS = [
@@ -421,6 +421,12 @@ const PARCHES = [
   { id: 'bianca-2026-12-07', tipo: 'ausencia', quien: 'Bianca', busca: p => sinTildes(p.nombre).split(' ')[0] === 'bianca',
     ausencia: { tipo: 'ausencia', desde: '2026-12-07', hasta: '2026-12-07', motivo: '' },
     texto: 'falta hoy 7/12 (sus clases quedan en Reemplazos para asignar)' },
+  { id: 'javier-salcedo-2026-12-23', tipo: 'ausencia', quien: 'Javier Salcedo', busca: p => { const n = sinTildes(nombreCompleto(p)); return n.includes('javier') && n.includes('salcedo'); },
+    ausencia: { tipo: 'ausencia', desde: '2026-12-23', hasta: '2026-12-23', motivo: '' },
+    texto: 'la ausencia de Javier Salcedo del 23/12 (sus clases quedan en Reemplazos para asignar)' },
+  { id: 'valeria-hernandez-2026-12-15-indoor', tipo: 'ausencia', quien: 'Valeria Hernández', busca: p => { const n = sinTildes(nombreCompleto(p)); return n.includes('valeria') && n.includes('hernandez'); },
+    ausencia: { tipo: 'ausencia', desde: '2026-12-15', hasta: '2026-12-15', horas: [['18:30', '19:00']], motivo: 'No da Indoor Cycle 18:30' },
+    texto: 'que Valeria Hernández no da Indoor Cycle de las 18:30 el martes 15/12 (queda en Reemplazos para asignar)' },
 ];
 // Una persona de Externos pasa al staff con las clases de una actividad de otro profe; el otro toma clases nuevas
 async function parchePase(x, hechos) {

@@ -1,7 +1,7 @@
 // Registro de entrada/salida a partir del QR dinámico + lector de QR con la cámara.
-import { DEMO, AHORA, listar, agregar, demoQrValido, demoTokenActual } from './datos.js?v=202612101832';
-import { hoy, mesDe, ms, horaDe, nombreCompleto } from './logica.js?v=202612101832';
-import { modal, cabModal, toast, idDispositivo } from './ui.js?v=202612101832';
+import { DEMO, AHORA, listar, agregar, demoQrValido, demoTokenActual } from './datos.js?v=202612142012';
+import { hoy, mesDe, ms, horaDe, nombreCompleto } from './logica.js?v=202612142012';
+import { modal, cabModal, toast, idDispositivo } from './ui.js?v=202612142012';
 
 export function tokenDeTexto(txt) {
   try { const u = new URL(txt, location.href); return u.searchParams.get('t'); }
