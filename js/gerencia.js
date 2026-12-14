@@ -1,18 +1,18 @@
 globalThis.__app = 'gerencia';
-import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612142022';
+import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612142026';
 import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, MESES, ESTADOS, SEDES, GRILLA_BASE, ACTIVIDADES_BASE,
   hoy, iso, deIso, mesDe, sumarDias, rangoTexto, diasDeTrabajo, textoDias, fechaLarga, fechaCorta, min, seSolapan, nombreCompleto, iniciales,
   activo, agenda, bloquesAgenda, resumenSemana, necesidades, tipoReemplazo, cubierto, reemplazosDe, faltaCubrir, candidatos, huecos, conflictos, ausenteEn, jornadas, resumenAsistencia,
   horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoRecordatorio, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
   faltasSinAviso, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
-} from './logica.js?v=202612142022';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612142022';
-import { CORREO_GERENCIA } from './config.js?v=202612142022';
-import { listar } from './datos.js?v=202612142022';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612142022';
-import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612142022';
-import { botonGuia, registrarGuia } from './guia.js?v=202612142022';
+} from './logica.js?v=202612142026';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612142026';
+import { CORREO_GERENCIA } from './config.js?v=202612142026';
+import { listar } from './datos.js?v=202612142026';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612142026';
+import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612142026';
+import { botonGuia, registrarGuia } from './guia.js?v=202612142026';
 
 const app = $('#app');
 const TABS = [
@@ -422,7 +422,7 @@ const PARCHES = [
   { id: 'bianca-2026-12-07', tipo: 'ausencia', quien: 'Bianca', busca: p => sinTildes(p.nombre).split(' ')[0] === 'bianca',
     ausencia: { tipo: 'ausencia', desde: '2026-12-07', hasta: '2026-12-07', motivo: '' },
     texto: 'falta hoy 7/12 (sus clases quedan en Reemplazos para asignar)' },
-  { id: 'javier-salcedo-2026-12-23', tipo: 'ausencia', quien: 'Javier Salcedo', busca: p => { const n = sinTildes(nombreCompleto(p)); return n.includes('javier') && n.includes('salcedo'); },
+  { id: 'javier-salcedo-2026-12-23', tipo: 'ausencia', quien: 'Javier Salcedo', busca: p => sinTildes(nombreCompleto(p)).includes('salcedo'),
     ausencia: { tipo: 'ausencia', desde: '2026-12-23', hasta: '2026-12-23', motivo: '' },
     texto: 'la ausencia de Javier Salcedo del 23/12 (sus clases quedan en Reemplazos para asignar)' },
   { id: 'valeria-hernandez-2026-12-15-indoor', tipo: 'ausencia', quien: 'Valeria Hernández', busca: p => { const n = sinTildes(nombreCompleto(p)); return n.includes('valeria') && n.includes('hernandez'); },
@@ -439,12 +439,12 @@ const PARCHES = [
 // Una persona de Externos pasa al staff con las clases de una actividad de otro profe; el otro toma clases nuevas
 async function parchePase(x, hechos) {
   const gero = unoSolo(S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p)), 'musculacion');
-  if (gero.length !== 1) { if (!avisoParche[x.id]) { avisoParche[x.id] = true; toast(`No pude hacer el cambio (${x.texto}): no encontré a ${x.quien}.`, true); } return; }
+  if (gero.length !== 1) { fallaParche(x.id, `No pude hacer el cambio (${x.texto}): no encontré a ${x.quien}.`); return; }
   const g = gero[0];
   // Catalina: si ya tiene ficha se usa esa; si no, se arma con los datos de Externos
   let cat = S.personal.find(p => p.estado !== 'inactivo' && sinTildes(p.nombre).split(' ')[0] === x.nueva);
   const ext = externos().find(e => sinTildes(e.nombre).split(' ')[0] === x.nueva) || (S.externos || []).find(e => sinTildes(e.nombre).split(' ')[0] === x.nueva);
-  if (!cat && !ext) { if (!avisoParche[x.id]) { avisoParche[x.id] = true; toast('No pude hacer el cambio: no encontré a Catalina en Externos ni en Staff.', true); } return; }
+  if (!cat && !ext) { fallaParche(x.id, 'No pude hacer el cambio: no encontré a Catalina en Externos ni en Staff.'); return; }
   const ops = [];
   if (!cat) {
     const [nombre, ...ap] = ext.nombre.trim().split(/\s+/);
@@ -468,7 +468,12 @@ async function parchePase(x, hechos) {
   await lote(ops); hechos.push(x.id);
   toast(`Listo: ${nombreCompleto(cat)} entró al staff con ${pilates.length} clase(s) de Pilates de ${g.nombre}, y ${g.nombre} tomó ${funcional.length} clase(s) de Funcional (mar y jue 18 hs). ${nombreCompleto(cat).split(' ')[0]} no ficha asistencia.`);
 }
-const unoSolo = (gente, rol) => { if (gente.length > 1) { const r = gente.filter(p => (p.roles || []).includes(rol) || (p.horarios || []).some(h => h.rol === rol)); if (r.length) return r; } return gente; };
+// Si hay dos fichas con el mismo nombre: la del rol pedido, después la que tiene clases en la grilla, después la que declaró clases
+const unoSolo = (gente, rol) => {
+  const pref = [p => (p.roles || []).includes(rol) || (p.horarios || []).some(h => h.rol === rol), p => S.clases.some(c => c.profesor === p.email), p => (p.clasesDeclaradas || []).length > 0, p => p.estado === 'activo'];
+  for (const f of pref) { if (gente.length <= 1) break; const r = gente.filter(f); if (r.length) gente = r; }
+  return gente;
+};
 // Ausencia ya pasada y confirmada, con quien la cubrió
 // Ausencia (pasada o de hoy) con quién cubre: todo el día una persona (cubre), por horario (cubrePor) o nadie todavía
 async function parcheAusencia(x, hechos) {
@@ -481,7 +486,7 @@ async function parcheAusencia(x, hechos) {
   const porHora = (x.cubrePor || []).map(c => ({ ...c, gente: buscar(c.busca, 'clases') }));
   porHora.filter(c => c.gente.length !== 1).forEach(c => faltan.push(c.nombre));
   if (faltan.length) {
-    if (!avisoParche[x.id]) { avisoParche[x.id] = true; toast(`No pude cargar ${x.texto}: no encontré a ${faltan.join(' ni a ')} en Staff (o hay dos fichas con ese nombre).`, true); }
+    fallaParche(x.id, `No pude cargar ${x.texto}: no encontré a ${faltan.join(' ni a ')} en Staff (o hay dos fichas con ese nombre).`);
     return;
   }
   const p = tit[0], A = x.ausencia;
@@ -502,6 +507,9 @@ async function parcheAusencia(x, hechos) {
   toast(`Listo: ${nombreCompleto(p)}: ${x.texto}.${sinCubrir.length && (cub || porHora.length) ? ` Quedan sin cubrir: ${sinCubrir.join(', ')}.` : ''}`);
 }
 let avisoParche = {};
+// Si una carga no se pudo hacer, avisa una vez y queda fija en Hoy → Para resolver hasta que se arregle
+function fallaParche(id, msg) { if (avisoParche[id]) return; avisoParche[id] = msg; toast(msg, true); }
+const fallasParches = () => Object.entries(avisoParche).filter(([id, m]) => { const x = PARCHES.find(y => y.id === id); return typeof m === 'string' && !(S.config.parches || []).includes(id) && !(x?.ausencia && x.ausencia.hasta < hoy()); }).map(([, m]) => m);
 async function aplicarParches() {
   const hechos = S.config.parches || [];
   const pendientes = PARCHES.filter(x => !hechos.includes(x.id));
@@ -513,7 +521,7 @@ async function aplicarParches() {
     if (x.tipo === 'pase') { try { await parchePase(x, hechos); } catch (e) { console.error(e); } continue; }
     if (x.tipo === 'deja') {
       const g = S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p));
-      if (g.length !== 1) { if (!avisoParche[x.id]) { avisoParche[x.id] = true; toast(`No pude marcar que ${x.quien} deja sus clases: ${g.length ? 'hay más de una ficha con ese nombre' : 'no encontré su ficha en Staff'}.`, true); } continue; }
+      if (g.length !== 1) { fallaParche(x.id, `No pude marcar que ${x.quien} deja sus clases: ${g.length ? 'hay más de una ficha con ese nombre' : 'no encontré su ficha en Staff'}.`); continue; }
       const rs = S.reemplazos.filter(r => r.ausenciaId === x.borrarAusencia);
       try {
         await lote([{ c: 'personal', id: g[0].email, data: { bajaDesde: x.bajaDesde }, merge: true },
@@ -527,7 +535,7 @@ async function aplicarParches() {
     if (x.desdeFecha && hoy() < x.desdeFecha) continue;
     if (x.tipo === 'baja') {
       const g = S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p));
-      if (g.length > 1) { if (!avisoParche[x.id]) { avisoParche[x.id] = true; toast(`No pude dar de baja a ${x.quien}: hay más de una ficha con ese nombre.`, true); } continue; }
+      if (g.length > 1) { fallaParche(x.id, `No pude dar de baja a ${x.quien}: hay más de una ficha con ese nombre.`); continue; }
       try {
         await lote([...(g.length ? [{ c: 'personal', id: g[0].email, data: { estado: 'inactivo', bajaDesde: x.desdeFecha }, merge: true }] : []),
           { c: 'config', id: 'general', data: { parches: [...hechos, x.id] }, merge: true }]);
@@ -539,7 +547,7 @@ async function aplicarParches() {
     let gente = S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p));
     // Si hay dos fichas con ese nombre, la que ya trabaja en la sala
     if (gente.length > 1) { const sala = gente.filter(p => (p.roles || []).includes('musculacion') || (p.horarios || []).some(h => h.rol === 'musculacion')); if (sala.length) gente = sala; }
-    if (gente.length !== 1) { if (!avisoParche[x.id]) { avisoParche[x.id] = true; toast(`No pude cargar a ${x.quien} (${x.texto}): ${gente.length ? 'hay más de una ficha con ese nombre' : 'no encontré su ficha en Staff'}.`, true); } continue; }
+    if (gente.length !== 1) { fallaParche(x.id, `No pude cargar a ${x.quien} (${x.texto}): ${gente.length ? 'hay más de una ficha con ese nombre' : 'no encontré su ficha en Staff'}.`); continue; }
     const p = gente[0], hs = [...(p.horarios || [])];
     for (const h of x.horarios) if (!hs.some(y => y.dia === h.dia && y.rol === h.rol && min(y.desde) <= min(h.desde) && min(y.hasta) >= min(h.hasta))) hs.push(h);
     hs.sort((a, b) => a.dia - b.dia || a.desde.localeCompare(b.desde));
@@ -827,6 +835,9 @@ function vHoy(v) {
     ...recordatoriosPendientes().map(r => `<div class="item fila-est ${r.externo ? 'ext' : 'stf'}"><div><b>🔔 Recordale a ${esc(nomR(r).split(' ')[0])} la suplencia de ${r.fecha === h ? 'HOY' : 'MAÑANA'}</b>
       <span class="sub"><span class="mono">${r.desde}–${r.hasta}</span> · ${esc(queCubre(r))} · en lugar de ${esc((r.titularNombre || nom(r.titular)).split(' ')[0])}</span></div>
       <div class="acciones">${botonRecordar(r, true)}</div></div>`),
+    // Cargas que no se pudieron hacer
+    ...fallasParches().map(m => `<div class="item fila-est falta"><div><b>⚠️ Carga pendiente</b><span class="sub">${esc(m)}</span></div>
+      <div class="acciones"><button class="btn sm" data-ir="personal">Ver Staff</button></div></div>`),
     // Alguien quiere entrar desde otro celular
     ...pedidosCelular().map(p => `<div class="item fila-est pend"><div><b>${esc(nombreCompleto(p))} quiere usar otro celular</b><span class="sub">Nuevo: ${esc(p.pedidoDispositivo.modelo || 'celular nuevo')} · hoy tiene ${esc(p.dispositivoModelo || 'otro celular')}</span></div>
       <div class="acciones"><button class="btn sm ok" data-hab-hoy="${esc(p.email)}">Habilitar</button></div></div>`),
