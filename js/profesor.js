@@ -1,17 +1,17 @@
 globalThis.__app = 'profe';
-import { DEMO, AHORA, alCambiarUsuario, salir, obtener, escuchar, escucharDoc, guardar, actualizar, agregar, borrar } from './datos.js?v=202612142012';
+import { DEMO, AHORA, alCambiarUsuario, salir, obtener, escuchar, escucharDoc, guardar, actualizar, agregar, borrar } from './datos.js?v=202612142016';
 import {
   esc, hoy, mesDe, MESES, ESTADOS, rangoTexto, diasEntre, textoDias, fechaLarga, nombreCompleto, mailto, mailSolicitud, jornadas, agenda,
   horaDe, fmtMin, ms, queCubre, TOLERANCIA_TARDE, hhmm, deIso, sumarDias, iso, modeloDispositivo, fechaCorta, bloquesAgenda,
-} from './logica.js?v=202612142012';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlAgenda, idDispositivo } from './ui.js?v=202612142012';
-import { ayudaInstalar, iosEnNavegador } from './instalar.js?v=202612142012';
-import { censoProfe } from './censo-form.js?v=202612142012';
-import { htmlConsentimiento } from './consentimiento.js?v=202612142012';
-import { flujoFichar, fichajesDeHoy } from './fichaje.js?v=202612142012';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612142012';
-import { waLink } from './logica.js?v=202612142012';
-import { botonGuia, registrarGuia } from './guia.js?v=202612142012';
+} from './logica.js?v=202612142016';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlAgenda, idDispositivo } from './ui.js?v=202612142016';
+import { ayudaInstalar, iosEnNavegador } from './instalar.js?v=202612142016';
+import { censoProfe } from './censo-form.js?v=202612142016';
+import { htmlConsentimiento } from './consentimiento.js?v=202612142016';
+import { flujoFichar, fichajesDeHoy } from './fichaje.js?v=202612142016';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612142016';
+import { waLink } from './logica.js?v=202612142016';
+import { botonGuia, registrarGuia } from './guia.js?v=202612142016';
 
 const app = $('#app');
 let censo = null; // censo abierto (completando o corrigiendo la ficha)
