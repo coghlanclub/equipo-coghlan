@@ -1,18 +1,18 @@
 globalThis.__app = 'gerencia';
-import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612142016';
+import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612142018';
 import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, MESES, ESTADOS, SEDES, GRILLA_BASE, ACTIVIDADES_BASE,
   hoy, iso, deIso, mesDe, sumarDias, rangoTexto, diasDeTrabajo, textoDias, fechaLarga, fechaCorta, min, seSolapan, nombreCompleto, iniciales,
   activo, agenda, bloquesAgenda, resumenSemana, necesidades, tipoReemplazo, cubierto, reemplazosDe, faltaCubrir, candidatos, huecos, conflictos, ausenteEn, jornadas, resumenAsistencia,
   horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoRecordatorio, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
   faltasSinAviso, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
-} from './logica.js?v=202612142016';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612142016';
-import { CORREO_GERENCIA } from './config.js?v=202612142016';
-import { listar } from './datos.js?v=202612142016';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612142016';
-import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612142016';
-import { botonGuia, registrarGuia } from './guia.js?v=202612142016';
+} from './logica.js?v=202612142018';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612142018';
+import { CORREO_GERENCIA } from './config.js?v=202612142018';
+import { listar } from './datos.js?v=202612142018';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612142018';
+import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612142018';
+import { botonGuia, registrarGuia } from './guia.js?v=202612142018';
 
 const app = $('#app');
 const TABS = [
@@ -430,6 +430,9 @@ const PARCHES = [
   { id: 'edwin-enero-2027', tipo: 'ausencia', quien: 'Edwin', busca: p => sinTildes(nombreCompleto(p)).split(' ').includes('edwin'),
     ausencia: { tipo: 'ausencia', desde: '2027-01-01', hasta: '2027-01-31', motivo: 'No da clases en enero' },
     texto: 'que Edwin no da clases en enero (todas sus clases quedan en Reemplazos para buscar profe)' },
+  // Edwin deja el club: desde el 1/1 queda inactivo y las clases que sigan a su nombre pasan a "sin profesor" en la Grilla
+  { id: 'edwin-baja-2027', tipo: 'baja', desdeFecha: '2027-01-01', quien: 'Edwin', busca: p => sinTildes(nombreCompleto(p)).split(' ').includes('edwin'),
+    texto: 'deja de dar clases en el club desde el 1/1 (sus clases quedan sin profesor en la Grilla para buscar titular)' },
 ];
 // Una persona de Externos pasa al staff con las clases de una actividad de otro profe; el otro toma clases nuevas
 async function parchePase(x, hechos) {
@@ -506,6 +509,18 @@ async function aplicarParches() {
     if (x.despuesDe && !hechos.includes(x.despuesDe)) continue;
     if (x.tipo === 'ausencia') { try { await parcheAusencia(x, hechos); } catch (e) { console.error(e); } continue; }
     if (x.tipo === 'pase') { try { await parchePase(x, hechos); } catch (e) { console.error(e); } continue; }
+    if (x.desdeFecha && hoy() < x.desdeFecha) continue;
+    if (x.tipo === 'baja') {
+      const g = S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p));
+      if (g.length > 1) { if (!avisoParche[x.id]) { avisoParche[x.id] = true; toast(`No pude dar de baja a ${x.quien}: hay más de una ficha con ese nombre.`, true); } continue; }
+      try {
+        await lote([...(g.length ? [{ c: 'personal', id: g[0].email, data: { estado: 'inactivo', bajaDesde: x.desdeFecha }, merge: true }] : []),
+          { c: 'config', id: 'general', data: { parches: [...hechos, x.id] }, merge: true }]);
+        hechos.push(x.id);
+        if (g.length) toast(`Listo: ${nombreCompleto(g[0])} ${x.texto}.`);
+      } catch (e) { console.error(e); }
+      continue;
+    }
     let gente = S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p));
     // Si hay dos fichas con ese nombre, la que ya trabaja en la sala
     if (gente.length > 1) { const sala = gente.filter(p => (p.roles || []).includes('musculacion') || (p.horarios || []).some(h => h.rol === 'musculacion')); if (sala.length) gente = sala; }
@@ -1730,12 +1745,18 @@ function motivoSinReemplazo(a, p) {
 }
 
 function fechaHora(ts) { if (!ts || ts.__ahora) return ''; const d = typeof ts === 'string' ? new Date(ts) : (typeof ts === 'object' && !ts.toMillis && !(ts instanceof Date) && ts.seconds != null) ? new Date(ts.seconds * 1000) : new Date(ms(ts)); if (isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return `${DIAS_CORTOS[d.getDay()]} ${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} a las ${z(d.getHours())}:${z(d.getMinutes())} hs`; }
+const ahoraLocal = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 function cuandoPedido(a) {
-  const c = fechaHora(a.creado), r = fechaHora(a.respondida);
-  const quien = a.cargadaPorGerencia ? 'Cargado por gerencia' : 'Pedido por el profe';
-  return (c ? `<br><span class="sub">🕓 ${quien} el <b>${c}</b></span>` : '<br><span class="sub">🕓 Sin fecha de pedido registrada</span>')
-    + (r && !a.cargadaPorGerencia ? `<br><span class="sub">${a.estado === 'rechazada' ? 'Rechazado' : 'Aprobado'} el ${r}</span>` : '');
+  const c = fechaHora(a.creado), r = fechaHora(a.respondida), pe = a.pedidoEl ? fechaHora(a.pedidoEl) : '';
+  const valor = a.pedidoEl || (!a.cargadaPorGerencia && c ? ahoraLocal(new Date(fechaMs(a.creado))) : '');
+  let h = '';
+  if (pe) h += `<br><span class="sub">🕓 El profe lo pidió el <b>${pe}</b>${a.cargadaPorGerencia && c ? ` · cargado por gerencia el ${c}` : ''}</span>`;
+  else if (c) h += `<br><span class="sub">🕓 ${a.cargadaPorGerencia ? 'Cargado por gerencia' : 'Pedido por el profe desde la app'} el <b>${c}</b></span>`;
+  else h += '<br><span class="sub">🕓 Sin fecha de pedido registrada</span>';
+  if (r && !a.cargadaPorGerencia) h += `<br><span class="sub">${a.estado === 'rechazada' ? 'Rechazado' : 'Aprobado'} el ${r}</span>`;
+  return h + `<br><label class="sub" style="display:inline-flex;gap:6px;align-items:center;margin-top:4px">¿Cuándo lo pidió el profe? <input type="datetime-local" data-pedido-el value="${esc(valor)}" style="width:auto"></label>`;
 }
+const fechaMs = ts => typeof ts === 'string' ? new Date(ts).getTime() : (ts && ts.seconds != null && !ts.toMillis) ? ts.seconds * 1000 : ms(ts);
 function verAusencia(a) {
   if (!a) return;
   const p = P(a.email);
@@ -1764,6 +1785,10 @@ function verAusencia(a) {
   $('#a-apr', m.el)?.addEventListener('click', () => { m.cerrar(); responder(a, true); });
   $('#a-rech', m.el)?.addEventListener('click', () => { m.cerrar(); responder(a, false); });
   $('#a-rem', m.el)?.addEventListener('click', () => { m.cerrar(); S.soloSinCubrir = true; irA('reemplazos'); });
+  $('[data-pedido-el]', m.el)?.addEventListener('change', async ev => {
+    const v = ev.target.value; if (!v) return;
+    try { await guardar('ausencias', a.id, { pedidoEl: v }, { merge: true }); toast('Guardé cuándo lo pidió: ' + fechaHora(v)); } catch (e) { console.error(e); toast('No se pudo guardar', true); }
+  });
   // Quién cubrió (sirve para fechas pasadas: queda en el historial)
   $$('[data-cubrio]', m.el).forEach(s => s.onchange = async () => {
     if (!s.value) return;
@@ -1819,7 +1844,8 @@ function cargarAusencia(email = '', pre = {}) {
       <div class="fila"><label>Tipo<select id="ca-t"><option value="ausencia">Ausencia</option><option value="vacaciones">Vacaciones</option></select></label>
         <label>Desde<input type="date" id="ca-d" value="${hoy()}"></label><label>Hasta<input type="date" id="ca-h" value="${hoy()}"></label></div>
       <div id="ca-hs"></div>
-      <label>Motivo<input id="ca-m"></label></div>
+      <label>Motivo<input id="ca-m"></label>
+      <label>¿Cuándo hizo el pedido el profe?<input type="datetime-local" id="ca-pe" value="${ahoraLocal()}"><span class="sub">Día y hora en que te avisó (WhatsApp, en persona…). Si avisó hoy, dejalo así.</span></label></div>
     <div class="modal-pie"><button class="btn ghost" data-cerrar>Cancelar</button><button class="btn" id="ca-ok">Guardar</button></div>`);
   // Si es un solo día: elegir qué horarios no viene (por defecto, todos). Así no aparecen los que sí da.
   let elegidos = null;
@@ -1852,7 +1878,7 @@ function cargarAusencia(email = '', pre = {}) {
     const box = $('#ca-hs', m.el), todas = box.dataset.hs ? JSON.parse(box.dataset.hs) : [];
     const horas = elegidos && desde === hasta && elegidos.size < todas.length ? todas.filter(([x]) => elegidos.has(x)) : null;
     if (elegidos && !elegidos.size) return toast('Marcá al menos un horario', true);
-    await agregar('ausencias', { email: e, nombre: nom(e), tipo: $('#ca-t', m.el).value, desde, hasta, ...(horas ? { horas } : {}), motivo: $('#ca-m', m.el).value.trim(), estado: 'aprobada', creado: AHORA, respondida: AHORA, respondidaPor: S.user.email, cargadaPorGerencia: true });
+    await agregar('ausencias', { email: e, nombre: nom(e), tipo: $('#ca-t', m.el).value, desde, hasta, ...(horas ? { horas } : {}), motivo: $('#ca-m', m.el).value.trim(), ...($('#ca-pe', m.el).value ? { pedidoEl: $('#ca-pe', m.el).value } : {}), estado: 'aprobada', creado: AHORA, respondida: AHORA, respondidaPor: S.user.email, cargadaPorGerencia: true });
     m.cerrar(); toast(horas ? `Cargado: ${nom(e).split(' ')[0]} no viene ${horas.map(x => x.join('–')).join(' y ')}` : 'Ausencia cargada');
   };
 }
