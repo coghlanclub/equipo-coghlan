@@ -1,17 +1,18 @@
 globalThis.__app = 'profe';
-import { DEMO, AHORA, alCambiarUsuario, salir, obtener, escuchar, escucharDoc, guardar, actualizar, agregar, borrar } from './datos.js?v=202612142026';
+import { DEMO, AHORA, alCambiarUsuario, salir, obtener, escuchar, escucharDoc, guardar, actualizar, agregar, borrar } from './datos.js?v=202612161548';
 import {
   esc, hoy, mesDe, MESES, ESTADOS, rangoTexto, diasEntre, textoDias, fechaLarga, nombreCompleto, mailto, mailSolicitud, jornadas, agenda,
   horaDe, fmtMin, ms, queCubre, TOLERANCIA_TARDE, hhmm, deIso, sumarDias, iso, modeloDispositivo, fechaCorta, bloquesAgenda,
-} from './logica.js?v=202612142026';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlAgenda, idDispositivo } from './ui.js?v=202612142026';
-import { ayudaInstalar, iosEnNavegador } from './instalar.js?v=202612142026';
-import { censoProfe } from './censo-form.js?v=202612142026';
-import { htmlConsentimiento } from './consentimiento.js?v=202612142026';
-import { flujoFichar, fichajesDeHoy } from './fichaje.js?v=202612142026';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612142026';
-import { waLink } from './logica.js?v=202612142026';
-import { botonGuia, registrarGuia } from './guia.js?v=202612142026';
+} from './logica.js?v=202612161548';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlAgenda, idDispositivo } from './ui.js?v=202612161548';
+import { CATEGORIAS } from './convenio.js?v=202612161548';
+import { ayudaInstalar, iosEnNavegador } from './instalar.js?v=202612161548';
+import { censoProfe } from './censo-form.js?v=202612161548';
+import { htmlConsentimiento } from './consentimiento.js?v=202612161548';
+import { flujoFichar, fichajesDeHoy } from './fichaje.js?v=202612161548';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612161548';
+import { waLink } from './logica.js?v=202612161548';
+import { botonGuia, registrarGuia } from './guia.js?v=202612161548';
 
 const app = $('#app');
 let censo = null; // censo abierto (completando o corrigiendo la ficha)
@@ -274,7 +275,8 @@ function abrirSolicitud(tipo) {
         <label>Desde<input id="s-desde" type="date" value="${ini}" min="${tipo === 'vacaciones' ? manana : hoy()}"></label>
         <label>Hasta (inclusive)<input id="s-hasta" type="date" value="${ini}" min="${tipo === 'vacaciones' ? manana : hoy()}"></label>
       </div>
-      ${tipo === 'ausencia' ? '<label>Motivo<input id="s-motivo" placeholder="Ej.: turno médico, trámite, viaje"></label>' : ''}
+      ${tipo === 'ausencia' ? `<label>¿Por qué faltás?<select id="s-cat">${['enfermedad', 'examen', 'matrimonio', 'nacimiento', 'fallecimiento', 'fallecimientoHermano', 'permiso'].map(k => `<option value="${k}" ${k === 'permiso' ? 'selected' : ''}>${esc(CATEGORIAS[k].nombre)}</option>`).join('')}</select></label>
+      <label>Motivo (contalo en pocas palabras)<input id="s-motivo" placeholder="Ej.: turno médico, trámite, viaje"></label>` : ''}
       <div id="s-turnos"></div>
       <div id="s-impacto"></div>
       <div class="aviso info"><div><b>Se envía solo a</b>
@@ -333,7 +335,7 @@ function abrirSolicitud(tipo) {
     if (pisa) return toast(`Ya tenés un pedido para esas fechas (${rangoTexto(pisa.desde, pisa.hasta)})`, true);
     try {
       const horas = desde === hasta ? horasElegidas() : null;
-      await agregar('ausencias', { email: p.email, nombre: nombreCompleto(p), tipo, desde, hasta, ...(horas ? { horas } : {}), motivo: v('#s-motivo'), estado: 'pendiente', creado: AHORA });
+      await agregar('ausencias', { email: p.email, nombre: nombreCompleto(p), tipo, desde, hasta, ...(horas ? { horas } : {}), motivo: v('#s-motivo'), categoria: tipo === 'vacaciones' ? 'vacaciones' : v('#s-cat') || 'permiso', estado: 'pendiente', creado: AHORA });
     } catch (e) { console.error(e); return toast('No se pudo registrar el pedido', true); }
     const asunto = v('#s-asunto'), cuerpo = $('#s-cuerpo', m.el).value;
     m.cerrar();

@@ -505,3 +505,8 @@ button.dt { cursor: pointer; }
 .alerta-rem.hoy { background: var(--accent-soft); border-color: var(--accent); animation: latido 1.8s ease-in-out infinite; }
 .alerta-rem.hoy .eyebrow { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .alerta-rem.hoy { animation: none; } }
+
+/* Convenio: cantidades del pedido y avisos de tope */
+.cant-pedido { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line, #333); border-radius: 10px; background: var(--bg); font-size: 14px; }
+.cant-pedido .sub { flex-basis: 100%; }
+.aviso-tope { flex-basis: 100%; color: var(--accent); font-weight: 600; font-size: 13px; }

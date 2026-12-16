@@ -1,28 +1,29 @@
 globalThis.__app = 'gerencia';
-import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612142026';
+import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612161548';
 import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, MESES, ESTADOS, SEDES, GRILLA_BASE, ACTIVIDADES_BASE,
   hoy, iso, deIso, mesDe, sumarDias, rangoTexto, diasDeTrabajo, textoDias, fechaLarga, fechaCorta, min, seSolapan, nombreCompleto, iniciales,
   activo, agenda, bloquesAgenda, resumenSemana, necesidades, tipoReemplazo, cubierto, reemplazosDe, faltaCubrir, candidatos, huecos, conflictos, ausenteEn, jornadas, resumenAsistencia,
   horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoRecordatorio, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
   faltasSinAviso, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
-} from './logica.js?v=202612142026';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612142026';
-import { CORREO_GERENCIA } from './config.js?v=202612142026';
-import { listar } from './datos.js?v=202612142026';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612142026';
-import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612142026';
-import { botonGuia, registrarGuia } from './guia.js?v=202612142026';
+} from './logica.js?v=202612161548';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612161548';
+import { CORREO_GERENCIA } from './config.js?v=202612161548';
+import { listar } from './datos.js?v=202612161548';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612161548';
+import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612161548';
+import { botonGuia, registrarGuia } from './guia.js?v=202612161548';
+import { CONTRATACION, CATEGORIAS, ESCALA_VACACIONES, reglas, categoriaDe, cantidades, periodoDe, textoPeriodo, antiguedad, saldo, avisosTope, diasCorridos } from './convenio.js?v=202612161548';
 
 const app = $('#app');
 const TABS = [
   ['hoy', 'Hoy'], ['grilla', 'Grilla'], ['reemplazos', 'Reemplazos'], ['personal', 'Staff'], ['externos', 'Externos'],
-  ['vacaciones', 'Vacaciones'], ['asistencia', 'Asistencia'], ['censo', 'Censo'], ['ajustes', 'Ajustes'],
+  ['vacaciones', 'Vacaciones'], ['saldos', 'Saldos'], ['asistencia', 'Asistencia'], ['censo', 'Censo'], ['ajustes', 'Ajustes'],
 ];
 const S = {
   user: null, recepcion: [], tab: (location.hash.slice(1) || 'hoy'), personal: [], clases: [], ausencias: [], reemplazos: [], fichajes: [], fichajesHoy: [],
   config: {}, admins: [], censo: [], mesAsis: mesDe(new Date()), mesCal: mesDe(new Date()), mesGrilla: mesDe(new Date()), sede: 'Anexo', vistaGrilla: 'semana',
-  filtroRol: '', buscar: '', soloSinCubrir: true, personaAsis: '', listo: false, histAnio: '', histPersona: '',
+  filtroRol: '', buscar: '', periodo: null, filtroContrat: '', soloSinCubrir: true, personaAsis: '', listo: false, histAnio: '', histPersona: '',
   externos: [], extListo: false, remVista: 'cubrir', histMes: mesDe(new Date()), histTipo: 'todos', semanaClases: null, remModo: 'profe', mesRem: mesDe(new Date()), abiertos: new Set(),
 };
 if (!TABS.some(t => t[0] === S.tab)) S.tab = 'hoy';
@@ -711,6 +712,7 @@ async function corregirGrilla() {
   if (!uniendo) unirClasesDeProfes();
   if (!limpiandoAus) unirAusenciasRepetidas();
   if (S.configListo && !aplicandoParches) aplicarParches();
+  if (!guardandoCant) completarCantidades();
   const largas = S.clases.filter(c => c.desde && c.hasta && min(c.hasta) - min(c.desde) > DURACION_CLASE);
   const vistas = new Map(), repetidas = [];
   for (const c of [...S.clases].filter(c => !largas.includes(c)).sort((a, b) => (a.profesor ? 0 : 1) - (b.profesor ? 0 : 1) || a.id.localeCompare(b.id))) {
@@ -776,7 +778,7 @@ function render() {
   // Si algo falla, la pantalla no queda en negro: se muestra el error y el resto sigue andando
   try { montarAsistente(); } catch (e) { mostrarError('asistente', e); }
   try { corregirGrilla(); } catch (e) { mostrarError('correcciones automáticas', e); }
-  try { ({ hoy: vHoy, censo: vCenso, personal: vPersonal, externos: vExternos, grilla: vGrilla, vacaciones: vVacaciones, reemplazos: vReemplazos, asistencia: vAsistencia, ajustes: vAjustes })[S.tab]($('#vista')); }
+  try { ({ hoy: vHoy, censo: vCenso, personal: vPersonal, externos: vExternos, grilla: vGrilla, vacaciones: vVacaciones, saldos: vSaldos, reemplazos: vReemplazos, asistencia: vAsistencia, ajustes: vAjustes })[S.tab]($('#vista')); }
   catch (e) { console.error(e); $('#vista').innerHTML = `<div class="aviso mal"><div><b>No se pudo mostrar esta pantalla</b><span>Probá otra solapa de arriba. Si sigue, mandale una captura de este recuadro a quien te ayuda con la app.</span><span class="mono" style="overflow-wrap:anywhere">${esc(e?.message || String(e))}${e?.stack ? ' · ' + esc(e.stack.split('\n').slice(1, 3).join(' · ').replace(/https?:\/\/[^ ]*\//g, '')) : ''}</span></div></div>`; }
   scrollTo(0, y);
 }
@@ -1792,7 +1794,9 @@ function verAusencia(a) {
   const m = modal(`${cabModal(a.tipo === 'vacaciones' ? 'Vacaciones' : 'Ausencia')}
     <div class="persona"><div class="avatar">${esc(iniciales(p || { nombre: a.nombre }))}</div><div><b>${esc(a.nombre || nom(a.email))}</b><div>${p ? chipsRoles(p) : ''}</div></div>
       <span class="pill ${a.estado}" style="margin-left:auto">${ESTADOS[a.estado]}</span></div>
-    <p><b class="mono">${rangoTexto(a.desde, a.hasta)}${textoHoras(a) ? ' · ' + textoHoras(a) : ''}</b> · ${textoDias(a.desde, a.hasta, p, S.clases)}${a.motivo ? `<br><span class="sub">Motivo: ${esc(a.motivo)}</span>` : ''}${cuandoPedido(a)}${a.nota ? `<br><span class="sub">Nota de gerencia: ${esc(a.nota)}</span>` : ''}</p>
+    <p><b class="mono">${rangoTexto(a.desde, a.hasta)}${textoHoras(a) ? ' · ' + textoHoras(a) : ''}</b> · ${textoDias(a.desde, a.hasta, p, S.clases)}${a.motivo ? `<br><span class="sub">Motivo: ${esc(a.motivo)}</span>` : ''}${cuandoPedido(a)}</p>
+    <div style="display:grid;gap:6px"><label class="sub" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap">Tipo de permiso <select data-categoria style="width:auto">${opcionesCategoria(categoriaDe(a))}</select></label>
+      ${htmlCantidades(a, a.estado !== 'rechazada')}</div><p style="margin:0">${a.nota ? `<br><span class="sub">Nota de gerencia: ${esc(a.nota)}</span>` : ''}</p>
     ${p ? htmlContacto(p) : ''}
     ${a.estado !== 'rechazada' && necs.length ? `<div style="display:grid;gap:8px"><h4>Quién cubre</h4><div class="tabla-wrap"><table><thead><tr><th>Día</th><th>Horario</th><th>Qué</th><th>Cubre</th></tr></thead><tbody>
       ${necs.map(n => { const r = cubierto(n, S.reemplazos); return `<tr><td>${fechaCorta(n.fecha).slice(0, 5)} ${DIAS_CORTOS[n.dia]}</td><td class="mono">${n.desde}–${n.hasta}</td><td>${esc(n.rol === 'clases' ? queCubre(n) : ROL_CORTO[n.rol])}</td>
@@ -1812,6 +1816,11 @@ function verAusencia(a) {
   $('#a-apr', m.el)?.addEventListener('click', () => { m.cerrar(); responder(a, true); });
   $('#a-rech', m.el)?.addEventListener('click', () => { m.cerrar(); responder(a, false); });
   $('#a-rem', m.el)?.addEventListener('click', () => { m.cerrar(); S.soloSinCubrir = true; irA('reemplazos'); });
+  $('[data-categoria]', m.el)?.addEventListener('change', async ev => {
+    const cat = ev.target.value;
+    try { await guardar('ausencias', a.id, { ...datosConvenio({ ...a, categoria: cat }), categoria: cat, ...(cat === 'vacaciones' ? { tipo: 'vacaciones' } : a.tipo === 'vacaciones' ? { tipo: 'ausencia' } : {}) }, { merge: true }); m.cerrar(); toast(`Guardado como ${R().categorias[cat].corto}`); }
+    catch (e) { console.error(e); toast('No se pudo guardar', true); }
+  });
   $('[data-pedido-el]', m.el)?.addEventListener('change', async ev => {
     const v = ev.target.value; if (!v) return;
     try { await guardar('ausencias', a.id, { pedidoEl: v }, { merge: true }); toast('Guardé cuándo lo pidió: ' + fechaHora(v)); } catch (e) { console.error(e); toast('No se pudo guardar', true); }
@@ -1865,12 +1874,43 @@ function responder(a, aprobar) {
   };
 }
 
+// ---- Convenio: tipo de permiso, cantidades guardadas en cada pedido y saldos ----
+const R = () => reglas(S.config);
+const opcionesCategoria = (sel, conVac = true) => Object.entries(R().categorias).filter(([k]) => conVac || k !== 'vacaciones')
+  .map(([k, c]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(c.nombre)}${c.dias ? ` · ${c.dias} día${c.dias > 1 ? 's' : ''}` : ''}${c.descuenta ? ' · se descuenta' : ''}</option>`).join('');
+// Lo que se guarda en el pedido: tipo de permiso, días corridos, días que trabaja, horas y clases que deja, y cómo estaba contratado
+function datosConvenio(a) {
+  const p = P(a.email), c = cantidades(a, p, S.clases);
+  return { categoria: a.categoria || categoriaDe(a), ...c, contratacion: p?.contratacion || '' };
+}
+const txtNum = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+function htmlCantidades(a, conAvisos) {
+  const p = P(a.email), c = a.diasPedidos != null ? a : { ...a, ...cantidades(a, p, S.clases) };
+  const cat = R().categorias[categoriaDe(a)], mono = p?.contratacion === 'monotributo';
+  const avisos = conAvisos ? avisosTope(p, a, S.ausencias, S.clases, R()) : [];
+  return `<div class="cant-pedido"><span class="pill ${mono || cat?.descuenta ? 'sin' : 'aprobada'}">${esc(cat?.corto || '')}${mono ? ' · monotributo: no se paga' : cat?.descuenta ? ' · se descuenta' : ''}</span>
+    <b>${txtNum(c.diasPedidos, 'día corrido', 'días corridos')}</b> · ${txtNum(c.diasTrabajo, 'día de trabajo', 'días de trabajo')} · ${String(c.horasPedidas).replace('.', ',')} h${c.clasesPedidas ? ` · ${txtNum(c.clasesPedidas, 'clase', 'clases')}` : ''}
+    ${!p?.contratacion ? `<span class="sub">⚠️ Falta cargar en su ficha si es UTEDYC o monotributista.</span>` : ''}
+    ${avisos.map(x => `<span class="aviso-tope">⚠️ ${esc(x)}</span>`).join('')}</div>`;
+}
+// Los pedidos viejos (o los que hizo el profe) se completan solos con el tipo y las cantidades
+let guardandoCant = false;
+async function completarCantidades() {
+  const faltan = S.ausencias.filter(a => a.diasPedidos == null && a.desde && a.hasta && a.email).slice(0, 200);
+  if (!faltan.length) return;
+  guardandoCant = true;
+  try { await lote(faltan.map(a => ({ c: 'ausencias', id: a.id, data: datosConvenio(a), merge: true }))); } catch (e) { console.error(e); }
+  guardandoCant = false;
+}
+
 function cargarAusencia(email = '', pre = {}) {
   const m = modal(`${cabModal('Cargar ausencia')}<p class="sub">Para cuando avisan por teléfono o en persona. Queda aprobada directamente.</p>
     <div class="form"><label>Persona<select id="ca-p">${activos().sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b))).map(p => `<option value="${esc(p.email)}" ${p.email === email ? 'selected' : ''}>${esc(nombreCompleto(p))}</option>`).join('')}</select></label>
       <div class="fila"><label>Tipo<select id="ca-t"><option value="ausencia">Ausencia</option><option value="vacaciones">Vacaciones</option></select></label>
         <label>Desde<input type="date" id="ca-d" value="${hoy()}"></label><label>Hasta<input type="date" id="ca-h" value="${hoy()}"></label></div>
+      <label id="ca-cat-l">Tipo de permiso<select id="ca-cat">${opcionesCategoria('permiso', false)}</select></label>
       <div id="ca-hs"></div>
+      <div id="ca-tope"></div>
       <label>Motivo<input id="ca-m"></label>
       <label>¿Cuándo hizo el pedido el profe?<input type="datetime-local" id="ca-pe" value="${ahoraLocal()}"><span class="sub">Día y hora en que te avisó (WhatsApp, en persona…). Si avisó hoy, dejalo así.</span></label></div>
     <div class="modal-pie"><button class="btn ghost" data-cerrar>Cancelar</button><button class="btn" id="ca-ok">Guardar</button></div>`);
@@ -1890,13 +1930,23 @@ function cargarAusencia(email = '', pre = {}) {
     box.dataset.total = hs.length; box.dataset.hs = JSON.stringify(hs.map(([x, y]) => [x, y]));
   };
   ['#ca-p', '#ca-d', '#ca-h'].forEach(s => $(s, m.el).addEventListener('change', () => { elegidos = null; pintarHs(); }));
+  // Cuánto pide y si pasa lo que le corresponde por convenio
+  const pintarTope = () => {
+    const e = $('#ca-p', m.el).value, d = $('#ca-d', m.el).value, h = $('#ca-h', m.el).value, t = $('#ca-t', m.el).value;
+    $('#ca-cat-l', m.el).style.display = t === 'vacaciones' ? 'none' : '';
+    if (!e || !d || !h || h < d) { $('#ca-tope', m.el).innerHTML = ''; return; }
+    const a = { email: e, tipo: t, desde: d, hasta: h, categoria: t === 'vacaciones' ? 'vacaciones' : $('#ca-cat', m.el).value };
+    $('#ca-tope', m.el).innerHTML = htmlCantidades(a, true);
+  };
+  ['#ca-p', '#ca-d', '#ca-h', '#ca-t', '#ca-cat'].forEach(s => $(s, m.el).addEventListener('change', pintarTope));
   // El asistente la puede abrir ya completa (tipo, fechas y motivo)
   if (pre.tipo) $('#ca-t', m.el).value = pre.tipo;
   if (pre.desde) $('#ca-d', m.el).value = pre.desde;
   if (pre.hasta || pre.desde) $('#ca-h', m.el).value = pre.hasta || pre.desde;
   if (pre.motivo) $('#ca-m', m.el).value = pre.motivo;
-  $('#ca-d', m.el).onchange = e => { if ($('#ca-h', m.el).value < e.target.value) $('#ca-h', m.el).value = e.target.value; };
-  pintarHs();
+  $('#ca-d', m.el).onchange = e => { if ($('#ca-h', m.el).value < e.target.value) $('#ca-h', m.el).value = e.target.value; pintarTope(); };
+  if (pre.tipo === 'ausencia' && pre.motivo) $('#ca-cat', m.el).value = categoriaDe({ tipo: 'ausencia', motivo: pre.motivo });
+  pintarHs(); pintarTope();
   $('#ca-ok', m.el).onclick = async () => {
     const e = $('#ca-p', m.el).value, desde = $('#ca-d', m.el).value, hasta = $('#ca-h', m.el).value;
     if (!e || !desde || !hasta || hasta < desde) return toast('Revisá persona y fechas', true);
@@ -1905,7 +1955,7 @@ function cargarAusencia(email = '', pre = {}) {
     const box = $('#ca-hs', m.el), todas = box.dataset.hs ? JSON.parse(box.dataset.hs) : [];
     const horas = elegidos && desde === hasta && elegidos.size < todas.length ? todas.filter(([x]) => elegidos.has(x)) : null;
     if (elegidos && !elegidos.size) return toast('Marcá al menos un horario', true);
-    await agregar('ausencias', { email: e, nombre: nom(e), tipo: $('#ca-t', m.el).value, desde, hasta, ...(horas ? { horas } : {}), motivo: $('#ca-m', m.el).value.trim(), ...($('#ca-pe', m.el).value ? { pedidoEl: $('#ca-pe', m.el).value } : {}), estado: 'aprobada', creado: AHORA, respondida: AHORA, respondidaPor: S.user.email, cargadaPorGerencia: true });
+    await agregar('ausencias', { email: e, nombre: nom(e), tipo: $('#ca-t', m.el).value, desde, hasta, ...(horas ? { horas } : {}), motivo: $('#ca-m', m.el).value.trim(), ...($('#ca-pe', m.el).value ? { pedidoEl: $('#ca-pe', m.el).value } : {}), ...datosConvenio({ email: e, tipo: $('#ca-t', m.el).value, desde, hasta, ...(horas ? { horas } : {}), categoria: $('#ca-t', m.el).value === 'vacaciones' ? 'vacaciones' : $('#ca-cat', m.el).value }), estado: 'aprobada', creado: AHORA, respondida: AHORA, respondidaPor: S.user.email, cargadaPorGerencia: true });
     m.cerrar(); toast(horas ? `Cargado: ${nom(e).split(' ')[0]} no viene ${horas.map(x => x.join('–')).join(' y ')}` : 'Ausencia cargada');
   };
 }
@@ -2390,11 +2440,95 @@ function editarExterno(x = null) {
 }
 
 // ============================================================ AJUSTES
+// ---- Saldos: qué le corresponde a cada uno, qué pidió (y cuándo) y qué se descuenta ----
+function vSaldos(v) {
+  const Rg = R(), x = S.periodo ?? periodoDe(hoy());
+  const gente = activos().filter(p => !S.filtroContrat || (p.contratacion || 'sin') === S.filtroContrat).sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b)));
+  const sinDatos = activos().filter(p => !p.contratacion || (p.contratacion === 'utedyc' && !p.ingreso));
+  const filas = gente.map(p => ({ p, s: saldo(p, S.ausencias, S.clases, x, Rg) }));
+  const chipLic = s => Object.entries(s.licencias).map(([k, l]) => { const c = Rg.categorias[k]; const tope = c?.porAnio ? `/${c.porAnio}` : ''; return `<span class="pill ${c?.descuenta ? 'sin' : 'neutro'}">${esc(c?.corto || k)} ${l.dias}${tope} d</span>`; }).join(' ');
+  const num = n => String(n).replace('.', ',');
+  v.innerHTML = `<div class="cab"><div><span class="eyebrow">Control de pedidos</span><h1>Saldos</h1></div>
+      <div class="acciones"><button class="btn ghost sm" data-per="-1" aria-label="Período anterior">◀</button><b>${esc(textoPeriodo(x))}</b><button class="btn ghost sm" data-per="1" aria-label="Período siguiente">▶</button></div></div>
+    ${!Rg.confirmado ? `<div class="aviso"><div><b>Valores de la Ley de Contrato de Trabajo</b><span>Vacaciones de 14, 21, 28 o 35 días según antigüedad y licencias de ley. Confirmá con el contador los del convenio UTEDYC (CCT 736/16) y ajustalos en <b>Ajustes → Convenio</b>.</span></div></div>` : ''}
+    ${sinDatos.length ? `<div class="aviso"><div><b>${sinDatos.length} persona(s) sin tipo de contratación o sin fecha de ingreso</b><span>Sin esos datos no se puede calcular bien lo que le corresponde. Tocá un nombre para completarlo.</span>
+      <div class="checks">${sinDatos.slice(0, 40).map(p => `<button class="btn sm ghost" data-ficha-s="${esc(p.email)}">${esc(nombreCompleto(p))}</button>`).join('')}</div></div></div>` : ''}
+    <div class="acciones" style="margin:8px 0">${[['', 'Todos'], ['utedyc', 'En blanco · UTEDYC'], ['monotributo', 'Monotributistas'], ['sin', 'Sin definir']].map(([k, t]) => `<button class="btn sm ${S.filtroContrat === k ? '' : 'ghost'}" data-fc="${k}">${t}</button>`).join('')}</div>
+    <div class="tabla-wrap"><table><thead><tr><th>Persona</th><th>Contratación</th><th>Vacaciones</th><th>Licencias usadas</th><th>Se descuenta / no se paga</th><th>Pedidos</th></tr></thead><tbody>
+    ${filas.map(({ p, s }) => { const mono = p.contratacion === 'monotributo'; return `<tr data-saldo="${esc(p.email)}" style="cursor:pointer">
+      <td><b>${esc(nombreCompleto(p))}</b>${p.ingreso ? `<br><span class="sub">Ingresó ${fechaCorta(p.ingreso)} · ${antiguedad(p, hoy())} años</span>` : ''}</td>
+      <td>${p.contratacion ? `<span class="pill ${mono ? 'pendiente' : 'aprobada'}">${esc(CONTRATACION[p.contratacion])}</span>` : '<span class="pill neutro">Sin definir</span>'}</td>
+      <td>${mono ? '<span class="sub">No corresponde</span>' : `<b style="${s.vacRestan < 0 ? 'color:var(--accent)' : ''}">Le quedan ${s.vacRestan}</b> de ${s.corr.dias}<br><span class="sub">Tomó ${s.vacTomadas}${s.vacPendientes ? ` · ${s.vacPendientes} por aprobar` : ''}${s.corr.falta ? ' · falta ingreso' : ''}</span>`}</td>
+      <td>${chipLic(s) || '<span class="sub">—</span>'}</td>
+      <td>${s.descDias || s.descHoras ? `<b>${txtNum(s.descDias, 'día', 'días')}</b> · ${num(s.descHoras)} h${s.descClases ? ` · ${txtNum(s.descClases, 'clase', 'clases')}` : ''}` : '<span class="sub">—</span>'}</td>
+      <td>${s.pedidos.length}</td></tr>`; }).join('') || '<tr><td colspan="6"><p class="vacio">No hay personas con ese filtro.</p></td></tr>'}
+    </tbody></table></div>
+    <p class="sub">Tocá una persona para ver todos sus pedidos: cuándo los hizo, qué pidió, cuántos días y horas, y en qué estado están. Todo queda guardado.</p>`;
+  $$('[data-per]', v).forEach(b => b.onclick = () => { S.periodo = x + +b.dataset.per; render(); });
+  $$('[data-fc]', v).forEach(b => b.onclick = () => { S.filtroContrat = b.dataset.fc; render(); });
+  $$('[data-ficha-s]', v).forEach(b => b.onclick = e => { e.stopPropagation(); editarFicha(P(b.dataset.fichaS)); });
+  $$('[data-saldo]', v).forEach(f => f.onclick = () => verSaldo(P(f.dataset.saldo), x));
+}
+function verSaldo(p, x) {
+  const Rg = R(), s = saldo(p, S.ausencias, S.clases, x, Rg), mono = p.contratacion === 'monotributo';
+  const todos = S.ausencias.filter(a => a.email === p.email).sort((a, b) => b.desde.localeCompare(a.desde));
+  const num = n => String(n).replace('.', ',');
+  const m = modal(`${cabModal('Saldo de ' + esc(nombreCompleto(p)))}
+    <p>${p.contratacion ? `<span class="pill ${mono ? 'pendiente' : 'aprobada'}">${esc(CONTRATACION[p.contratacion])}</span>` : '<span class="pill neutro">Contratación sin definir</span>'}
+      ${p.ingreso ? ` · ingresó el ${fechaCorta(p.ingreso)}` : ' · <b>sin fecha de ingreso</b>'} <button class="btn sm ghost" id="vs-ficha">Editar ficha</button></p>
+    <p class="sub">${esc(textoPeriodo(x))}</p>
+    <div class="kpis">
+      ${mono ? `<div class="kpi"><b>${s.descClases}</b><span>clases no dictadas (no se pagan)</span></div><div class="kpi"><b>${num(s.descHoras)} h</b><span>horas no dictadas</span></div>`
+        : `<div class="kpi ${s.vacRestan < 0 ? 'alerta' : 'ok'}"><b>${s.vacRestan}</b><span>días de vacaciones que le quedan</span></div><div class="kpi"><b>${s.corr.dias}</b><span>le corresponden · ${esc(s.corr.nota)}</span></div>
+           <div class="kpi"><b>${s.vacTomadas}</b><span>días tomados${s.vacPendientes ? ` · ${s.vacPendientes} por aprobar` : ''}</span></div><div class="kpi ${s.descDias ? 'alerta' : ''}"><b>${s.descDias}</b><span>días a descontar · ${num(s.descHoras)} h</span></div>`}
+    </div>
+    <h4>Todos sus pedidos (${todos.length})</h4>
+    <div class="tabla-wrap"><table><thead><tr><th>Lo pidió</th><th>Qué</th><th>Fechas</th><th>Cantidad</th><th>Estado</th></tr></thead><tbody>
+    ${todos.map(a => { const c = a.diasPedidos != null ? a : { ...a, ...cantidades(a, p, S.clases) }, cat = Rg.categorias[categoriaDe(a)];
+      return `<tr data-ver-aus="${a.id}" style="cursor:pointer"><td class="mono">${esc(fechaHora(a.pedidoEl || a.creado) || '—')}${a.cargadaPorGerencia && !a.pedidoEl ? '<br><span class="sub">cargado por gerencia</span>' : ''}</td>
+      <td>${esc(cat?.corto || '')}${a.motivo ? `<br><span class="sub">${esc(a.motivo)}</span>` : ''}</td><td class="mono">${rangoTexto(a.desde, a.hasta)}${textoHoras(a) ? '<br>' + esc(textoHoras(a)) : ''}</td>
+      <td>${txtNum(c.diasPedidos, 'día', 'días')} · ${num(c.horasPedidas)} h</td><td><span class="pill ${a.estado}">${ESTADOS[a.estado]}</span></td></tr>`; }).join('') || '<tr><td colspan="5"><p class="vacio">Todavía no hizo pedidos.</p></td></tr>'}
+    </tbody></table></div>
+    <div class="modal-pie"><button class="btn ghost" data-cerrar>Cerrar</button></div>`, { ancho: true });
+  $('#vs-ficha', m.el).onclick = () => { m.cerrar(); editarFicha(p); };
+  $$('[data-ver-aus]', m.el).forEach(f => f.onclick = () => { m.cerrar(); verAusencia(S.ausencias.find(a => a.id === f.dataset.verAus)); });
+}
+
+// Ajustes → Convenio: los valores que usa Saldos (editables cuando el contador confirme el CCT de UTEDYC)
+function htmlAjustesConvenio() {
+  const Rg = R();
+  return `<div class="panel" style="grid-column:1/-1"><div class="cab"><h3>Convenio: vacaciones y licencias</h3><span class="pill ${Rg.confirmado ? 'aprobada' : 'pendiente'}">${Rg.confirmado ? 'Confirmado con el contador' : 'Valores de ley, sin confirmar'}</span></div>
+    <p class="sub">Con esto se calculan los saldos. Vienen cargados los de la Ley de Contrato de Trabajo; cambialos si el convenio UTEDYC (CCT 736/16) da más. A los monotributistas no les corresponde nada: toda ausencia es clase no dictada.</p>
+    <div class="grid-2"><div><h4>Vacaciones según antigüedad</h4><table><thead><tr><th>Antigüedad menor a (años)</th><th>Días corridos</th></tr></thead><tbody>
+      ${Rg.escala.map((e, i) => `<tr><td><input class="mono" data-esc-h="${i}" type="number" min="1" value="${e.hasta >= 999 ? '' : e.hasta}" placeholder="más" style="width:80px"></td><td><input class="mono" data-esc-d="${i}" type="number" min="0" value="${e.dias}" style="width:80px"></td></tr>`).join('')}
+      </tbody></table></div>
+    <div><h4>Licencias y permisos</h4><table><thead><tr><th>Tipo</th><th>Días por vez</th><th>Tope por período</th><th>Se descuenta</th></tr></thead><tbody>
+      ${Object.entries(Rg.categorias).filter(([k]) => k !== 'vacaciones').map(([k, c]) => `<tr><td>${esc(c.nombre)}</td><td><input class="mono" data-cat-d="${k}" type="number" min="0" value="${c.dias ?? ''}" placeholder="sin tope" style="width:80px"></td>
+        <td><input class="mono" data-cat-a="${k}" type="number" min="0" value="${c.porAnio ?? ''}" placeholder="—" style="width:80px"></td><td><input type="checkbox" data-cat-x="${k}" ${c.descuenta ? 'checked' : ''}></td></tr>`).join('')}
+      </tbody></table></div></div>
+    <label class="check" style="justify-self:start"><input type="checkbox" id="cv-ok" ${Rg.confirmado ? 'checked' : ''}> Ya lo confirmé con el contador</label>
+    <div class="acciones"><button class="btn" id="cv-guardar">Guardar convenio</button><button class="btn ghost" id="cv-ley">Volver a los valores de ley</button></div></div>`;
+}
+function activarAjustesConvenio(v) {
+  const n = x => x === '' ? null : +x;
+  $('#cv-guardar', v)?.addEventListener('click', async () => {
+    const escala = $$('[data-esc-d]', v).map(i => ({ hasta: n($(`[data-esc-h="${i.dataset.escD}"]`, v).value) ?? 999, dias: +i.value || 0 })).sort((a, b) => a.hasta - b.hasta);
+    const categorias = {};
+    for (const i of $$('[data-cat-d]', v)) { const k = i.dataset.catD; categorias[k] = { dias: n(i.value), porAnio: n($(`[data-cat-a="${k}"]`, v).value), descuenta: $(`[data-cat-x="${k}"]`, v).checked }; }
+    try { await guardar('config', 'general', { convenio: { escala, categorias, confirmado: $('#cv-ok', v).checked } }, { merge: true }); toast('Convenio guardado'); } catch (e) { console.error(e); toast('No se pudo guardar', true); }
+  });
+  $('#cv-ley', v)?.addEventListener('click', async () => {
+    if (!(await confirmar('¿Volver a los valores de la Ley de Contrato de Trabajo?', { si: 'Sí, volver' }))) return;
+    try { await guardar('config', 'general', { convenio: { escala: ESCALA_VACACIONES, categorias: Object.fromEntries(Object.entries(CATEGORIAS).map(([k, c]) => [k, { dias: c.dias ?? null, porAnio: c.porAnio ?? null, descuenta: c.descuenta }])), confirmado: false } }, { merge: true }); toast('Listo'); } catch { toast('No se pudo guardar', true); }
+  });
+}
+
 function vAjustes(v) {
   const url = f => new URL(f, location.href).href;
   const c = S.config;
   v.innerHTML = `<div class="cab"><div><h1>Ajustes</h1></div></div>
     <div class="grid-2">
+      ${htmlAjustesConvenio()}
       <div class="panel"><h3>A dónde llegan los pedidos</h3>
         <p class="sub">Los pedidos de vacaciones y ausencias le llegan a este correo. Al pedir, el profe también puede avisar por WhatsApp a recepción y a gerencia con el mensaje ya escrito.</p>
         <div class="form"><label>Correo de gerencia<input id="aj-g" type="email" value="${esc(c.correoGerencia || '')}" placeholder="${esc(CORREO_GERENCIA)} (predeterminado)"></label>
@@ -2430,6 +2564,7 @@ function vAjustes(v) {
         <p class="sub">Para tener una copia propia, descargá el respaldo una vez por mes.</p>
         <button class="btn ghost" id="aj-backup" style="justify-self:start">Descargar respaldo completo</button></div>
     </div>`;
+  activarAjustesConvenio(v);
   $('#aj-ok').onclick = async () => {
     await guardar('config', 'general', { correoGerencia: $('#aj-g').value.trim(), correoCC: $('#aj-cc').value.trim(), whatsappGerencia: $('#aj-wa').value.trim(), whatsappRecepcion: $('#aj-wr').value.trim() }, { merge: true });
     toast('Guardado');

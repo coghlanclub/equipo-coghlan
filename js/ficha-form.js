@@ -1,6 +1,6 @@
 // Formulario de ficha / censo. Lo usa el profe (alta y edición) y la gerencia.
-import { esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, ACTIVIDADES_BASE, SEDES, HORARIO_CLUB, dentroHorarioClub, min, sumarMin, enClasesDeUnaHora, SIN_CORREO, sinCorreo, slug, pinAleatorio, FRANJAS, FRANJAS_HORA } from './logica.js?v=202612142026';
-import { $, $$, toast } from './ui.js?v=202612142026';
+import { esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, ACTIVIDADES_BASE, SEDES, HORARIO_CLUB, dentroHorarioClub, min, sumarMin, enClasesDeUnaHora, SIN_CORREO, sinCorreo, slug, pinAleatorio, FRANJAS, FRANJAS_HORA } from './logica.js?v=202612161548';
+import { $, $$, toast } from './ui.js?v=202612161548';
 
 // modo: 'profe' (las clases quedan declaradas para que gerencia apruebe) o 'gerencia' (asigna directo)
 export function htmlFormFicha(p = {}, { modo = 'profe', clases = [] } = {}) {
@@ -101,6 +101,13 @@ export function htmlFormFicha(p = {}, { modo = 'profe', clases = [] } = {}) {
       ${p.consentimiento?.aceptado ? `<span class="pill aprobada" style="justify-self:start">Firmado ${p.consentimiento.papel ? 'en papel' : 'en la app'} · ${new Date(p.consentimiento.fecha).toLocaleDateString('es-AR')}</span>`
         : `<label class="check" style="justify-self:start"><input type="checkbox" id="f-papel"> Firmó el consentimiento en papel (guardalo en su legajo)</label>`}
       <a class="btn sm ghost" style="justify-self:start" target="_blank" rel="noopener" href="consentimiento.html#${encodeURIComponent(`${p.nombre || ''} ${p.apellido || ''}`.trim())}">Imprimir consentimiento para firmar</a></div>` : ''}
+    ${modo === 'gerencia' ? `<div class="panel" style="padding:12px;gap:8px;background:var(--bg)"><b>Contratación · solo lo ve gerencia</b>
+      <div class="fila"><label>Tipo<select id="f-contrat">
+        <option value="" ${!p.contratacion ? 'selected' : ''}>Sin definir</option>
+        <option value="utedyc" ${p.contratacion === 'utedyc' ? 'selected' : ''}>En blanco · Convenio UTEDYC</option>
+        <option value="monotributo" ${p.contratacion === 'monotributo' ? 'selected' : ''}>Monotributista</option></select></label>
+      <label>Fecha de ingreso al club<input type="date" id="f-ingreso" value="${esc(p.ingreso || '')}"></label></div>
+      <span class="sub">Con la fecha de ingreso se calcula la antigüedad y los días de vacaciones que le corresponden.</span></div>` : ''}
     ${modo === 'gerencia' ? `<label>Estado<select id="f-estado">
       <option value="activo" ${(p.estado || 'activo') === 'activo' ? 'selected' : ''}>Activo</option>
       <option value="pendiente" ${p.estado === 'pendiente' ? 'selected' : ''}>Ficha por aprobar</option>
@@ -221,6 +228,7 @@ export function activarFormFicha(el, p = {}) {
       d.emergenciaTel = $('#f-emt', el).value.trim();
       d.disponible = $$('input[name=disp]:checked', el).map(i => i.value);
       const est = $('#f-estado', el); if (est) d.estado = est.value;
+      const ct = $('#f-contrat', el); if (ct) { d.contratacion = ct.value; d.ingreso = $('#f-ingreso', el).value; }
       if ($('#f-papel', el)?.checked) d.consentimiento = { aceptado: true, papel: true, nombre: `${d.nombre} ${d.apellido}`, dni: d.dni, fecha: Date.now(), version: 'papel' };
       const sc = $('#f-sincel', el);
       if (sc) {
