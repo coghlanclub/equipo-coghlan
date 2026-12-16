@@ -1,18 +1,18 @@
 globalThis.__app = 'profe';
-import { DEMO, AHORA, alCambiarUsuario, salir, obtener, escuchar, escucharDoc, guardar, actualizar, agregar, borrar } from './datos.js?v=202612161548';
+import { DEMO, AHORA, alCambiarUsuario, salir, obtener, escuchar, escucharDoc, guardar, actualizar, agregar, borrar } from './datos.js?v=202612161645';
 import {
-  esc, hoy, mesDe, MESES, ESTADOS, rangoTexto, diasEntre, textoDias, fechaLarga, nombreCompleto, mailto, mailSolicitud, jornadas, agenda,
+  esc, FICHAJE_ACTIVO, hoy, mesDe, MESES, ESTADOS, rangoTexto, diasEntre, textoDias, fechaLarga, nombreCompleto, mailto, mailSolicitud, jornadas, agenda,
   horaDe, fmtMin, ms, queCubre, TOLERANCIA_TARDE, hhmm, deIso, sumarDias, iso, modeloDispositivo, fechaCorta, bloquesAgenda,
-} from './logica.js?v=202612161548';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlAgenda, idDispositivo } from './ui.js?v=202612161548';
-import { CATEGORIAS } from './convenio.js?v=202612161548';
-import { ayudaInstalar, iosEnNavegador } from './instalar.js?v=202612161548';
-import { censoProfe } from './censo-form.js?v=202612161548';
-import { htmlConsentimiento } from './consentimiento.js?v=202612161548';
-import { flujoFichar, fichajesDeHoy } from './fichaje.js?v=202612161548';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612161548';
-import { waLink } from './logica.js?v=202612161548';
-import { botonGuia, registrarGuia } from './guia.js?v=202612161548';
+} from './logica.js?v=202612161645';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlAgenda, idDispositivo } from './ui.js?v=202612161645';
+import { CATEGORIAS } from './convenio.js?v=202612161645';
+import { ayudaInstalar, iosEnNavegador } from './instalar.js?v=202612161645';
+import { censoProfe } from './censo-form.js?v=202612161645';
+import { htmlConsentimiento } from './consentimiento.js?v=202612161645';
+import { flujoFichar, fichajesDeHoy } from './fichaje.js?v=202612161645';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612161645';
+import { waLink } from './logica.js?v=202612161645';
+import { botonGuia, registrarGuia } from './guia.js?v=202612161645';
 
 const app = $('#app');
 let censo = null; // censo abierto (completando o corrigiendo la ficha)
@@ -25,7 +25,7 @@ registrarApp();
 
 alCambiarUsuario(u => {
   limpiar(); S.user = u; S.persona = undefined; censo = null;
-  if (!u) return pantallaLogin(app, { titulo: 'Mi ficha', texto: 'Entrá con tu cuenta de Google para ver tus horarios, fichar y pedir vacaciones o ausencias.', extra: ayudaInstalar({ antesDeEntrar: true }) });
+  if (!u) return pantallaLogin(app, { titulo: 'Mi ficha', texto: 'Entrá con tu cuenta de Google para ver tus horarios y pedir vacaciones o ausencias.', extra: ayudaInstalar({ antesDeEntrar: true }) });
   app.innerHTML = '<main><p class="sub">Cargando…</p></main>';
   const e = u.email;
   subs.push(
@@ -145,9 +145,9 @@ function renderPendiente(p) {
   app.innerHTML = barra() + `<main>
     <div class="aviso info"><div><b>Tu ficha está en revisión</b><span>Gerencia la tiene que aprobar. Mientras tanto podés corregirla.</span></div></div>
     ${ayudaInstalar()}
-    <div class="panel" style="gap:14px"><h3>Fichar</h3>
+    ${FICHAJE_ACTIVO ? `<div class="panel" style="gap:14px"><h3>Fichar</h3>
       <button class="btn grande bloque" disabled>Fichar entrada · escanear QR</button>
-      <p class="sub">Se habilita apenas gerencia apruebe tu ficha. Después tocás acá y escaneás el QR de la PC de recepción al llegar y al irte.</p></div>
+      <p class="sub">Se habilita apenas gerencia apruebe tu ficha. Después tocás acá y escaneás el QR de la PC de recepción al llegar y al irte.</p></div>` : ''}
     <div class="panel">${htmlFicha(p, [], { extra: `<div style="display:grid;gap:6px"><h4>Clases que declaraste</h4>${htmlAgenda(decl.map(c => ({ ...c, rol: 'clases' })))}</div>` })}
       <button class="btn ghost" id="editar">Corregir mi ficha</button></div>
   </main>`;
@@ -185,7 +185,7 @@ function renderPrincipal(p) {
     ${alerta}
     ${ayudaInstalar()}
 
-    <div class="panel" style="gap:14px" id="p-fichar">
+    ${FICHAJE_ACTIVO ? `<div class="panel" style="gap:14px" id="p-fichar">
       <div class="cab"><div><h3>Fichar</h3>
         <p class="sub">${ult ? `Última marca hoy: <b>${ult.tipo}</b> a las <span class="mono">${horaDe(ult.ts)}</span>` : 'Todavía no marcaste hoy.'}
         ${hoyAg.length ? ` · Hoy entrás <span class="mono">${hoyAg[0].desde}</span>` : ''}</p></div>
@@ -194,7 +194,7 @@ function renderPrincipal(p) {
         ? '<button class="btn grande bloque" data-guia-instalar>Para fichar, abrí la app desde el ícono</button><p class="sub">En iPhone se ficha desde la app guardada en la pantalla de inicio. Tocá el botón para ver cómo guardarla.</p>'
         : `<button class="btn grande bloque" id="fichar">${dentro ? 'Fichar salida' : 'Fichar entrada'} · escanear QR</button>
       <p class="sub">El QR está en la PC de recepción y cambia cada 30 segundos.</p>`}
-    </div>
+    </div>` : ''}
 
     <div class="grid-2">
       <div style="display:grid;gap:18px">
@@ -213,14 +213,14 @@ function renderPrincipal(p) {
           ${meCubren.map(r => `<div class="item"><div><b>Te cubre ${esc(r.reemplazoNombre || r.reemplazo)}</b><span class="sub">${fechaLarga(r.fecha)} · <span class="mono">${r.desde}–${r.hasta}</span> · ${esc(queCubre(r))}</span></div><span class="pill aprobada">Cubierto</span></div>`).join('')}
         </div></div>` : ''}
 
-        <div class="panel" id="p-fichajes"><div class="cab"><h3>Mis fichajes de ${MESES[new Date().getMonth()]}</h3><span class="mono sub">${fmtMin(total)} trabajadas</span></div>
+        ${FICHAJE_ACTIVO ? `<div class="panel" id="p-fichajes"><div class="cab"><h3>Mis fichajes de ${MESES[new Date().getMonth()]}</h3><span class="mono sub">${fmtMin(total)} trabajadas</span></div>
           ${js.length ? `<div class="tabla-wrap"><table><thead><tr><th>Día</th><th>Entrada</th><th>Salida</th><th class="num">Horas</th></tr></thead><tbody>
             ${js.map(j => `<tr><td>${fechaCorto(j.fecha)}</td>
               <td class="mono ${j.tardanza > TOLERANCIA_TARDE ? 'tarde' : ''}">${j.entrada ? horaDe(j.entrada.ts) : '—'}${j.tardanza > TOLERANCIA_TARDE ? ` <span class="sub">(+${j.tardanza}′)</span>` : ''}</td>
               <td class="mono">${j.salida ? horaDe(j.salida.ts) : '<span class="sub">sin salida</span>'}</td>
               <td class="num mono">${j.minutos != null ? fmtMin(j.minutos) : '—'}</td></tr>`).join('')}
           </tbody></table></div>` : '<p class="vacio">Todavía no hay fichajes este mes.</p>'}
-        </div>
+        </div>` : ''}
       </div>
 
       <div style="display:grid;gap:18px">

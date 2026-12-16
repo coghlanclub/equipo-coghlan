@@ -1,7 +1,7 @@
 // Convenio y saldos: qué le corresponde a cada uno según cómo está contratado.
 // Valores base de la Ley de Contrato de Trabajo (20.744), que el CCT 736/16 de UTEDYC respeta como piso.
 // Se pueden cambiar en Ajustes (config/general.convenio) cuando el contador confirme los del convenio vigente.
-import { deIso, iso, necesidades, min } from './logica.js?v=202612161548';
+import { deIso, iso, necesidades, min } from './logica.js?v=202612161645';
 
 export const CONTRATACION = { utedyc: 'En blanco · UTEDYC', monotributo: 'Monotributista' };
 

@@ -445,7 +445,10 @@ export function modeloDispositivo(ua = '') {
 export function pinAleatorio() { const a = new Uint16Array(1); crypto.getRandomValues(a); return String(1000 + (a[0] % 9000)); }
 
 // Días con turno sin fichaje ni ausencia aprobada (hasta ayer)
+// Fichaje con QR: pausado por ahora. Con false, las faltas se cuentan solo con los avisos/pedidos (no por no fichar).
+export const FICHAJE_ACTIVO = false;
 export function faltasSinAviso(personal, clases, fichajes, ausencias, desde, hasta) {
+  if (!FICHAJE_ACTIVO) return [];
   const out = [];
   const conEntrada = new Set(fichajes.filter(f => f.tipo === 'entrada').map(f => f.email + '|' + f.fecha));
   for (const f of rangoFechas(desde, hasta)) {

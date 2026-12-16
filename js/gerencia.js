@@ -1,19 +1,19 @@
 globalThis.__app = 'gerencia';
-import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612161548';
+import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612161645';
 import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, MESES, ESTADOS, SEDES, GRILLA_BASE, ACTIVIDADES_BASE,
   hoy, iso, deIso, mesDe, sumarDias, rangoTexto, diasDeTrabajo, textoDias, fechaLarga, fechaCorta, min, seSolapan, nombreCompleto, iniciales,
   activo, agenda, bloquesAgenda, resumenSemana, necesidades, tipoReemplazo, cubierto, reemplazosDe, faltaCubrir, candidatos, huecos, conflictos, ausenteEn, jornadas, resumenAsistencia,
   horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoRecordatorio, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
-  faltasSinAviso, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
-} from './logica.js?v=202612161548';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612161548';
-import { CORREO_GERENCIA } from './config.js?v=202612161548';
-import { listar } from './datos.js?v=202612161548';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612161548';
-import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612161548';
-import { botonGuia, registrarGuia } from './guia.js?v=202612161548';
-import { CONTRATACION, CATEGORIAS, ESCALA_VACACIONES, reglas, categoriaDe, cantidades, periodoDe, textoPeriodo, antiguedad, saldo, avisosTope, diasCorridos } from './convenio.js?v=202612161548';
+  faltasSinAviso, FICHAJE_ACTIVO, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
+} from './logica.js?v=202612161645';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612161645';
+import { CORREO_GERENCIA } from './config.js?v=202612161645';
+import { listar } from './datos.js?v=202612161645';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612161645';
+import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612161645';
+import { botonGuia, registrarGuia } from './guia.js?v=202612161645';
+import { CONTRATACION, CATEGORIAS, ESCALA_VACACIONES, reglas, categoriaDe, cantidades, periodoDe, textoPeriodo, antiguedad, saldo, avisosTope, diasCorridos } from './convenio.js?v=202612161645';
 
 const app = $('#app');
 const TABS = [
@@ -816,7 +816,8 @@ function vHoy(v) {
     } else if (prim) {
       const t = ini != null ? minutosDelDia(prim.ts) - ini : 0;
       est = `<span class="pill ${ult.tipo === 'entrada' ? 'activo' : 'info'}">${ult.tipo === 'entrada' ? 'En el club' : 'Se fue ' + horaDe(ult.ts)}</span> <span class="mono ${t > TOLERANCIA_TARDE ? 'tarde' : 'sub'}">llegó ${horaDe(prim.ts)}${t > TOLERANCIA_TARDE ? ` (+${t}′)` : ''}</span>`;
-    } else if (p.noFicha) est = '<span class="pill neutro">No ficha</span>';
+    } else if (!FICHAJE_ACTIVO) est = '<span class="pill activo">Trabaja hoy</span>';
+    else if (p.noFicha) est = '<span class="pill neutro">No ficha</span>';
     else if (ini != null && ahora > ini + TOLERANCIA_TARDE) est = '<span class="pill sin">No fichó</span>';
     else est = '<span class="pill neutro">Todavía no llegó</span>';
     filas.push({ p, todos, ini: ini ?? 9999, est });
@@ -848,9 +849,10 @@ function vHoy(v) {
   ];
   v.innerHTML = `
     <div class="cab"><div><span class="eyebrow">${fechaLarga(h)}</span><h1>Hoy en el club</h1></div>
-      <div class="acciones"><a class="btn ghost" href="tablet.html" target="_blank" rel="noopener">Abrir QR de recepción</a></div></div>
+      ${FICHAJE_ACTIVO ? '<div class="acciones"><a class="btn ghost" href="tablet.html" target="_blank" rel="noopener">Abrir QR de recepción</a></div>' : ''}</div>
     <div class="kpis">
-      <button class="kpi ok" data-ir="asistencia"><b>${dentro.length}</b><span>en el club ahora</span></button>
+      ${FICHAJE_ACTIVO ? `<button class="kpi ok" data-ir="asistencia"><b>${dentro.length}</b><span>en el club ahora</span></button>`
+        : (n => `<button class="kpi ${n ? 'alerta' : 'ok'}" data-ir="vacaciones"><b>${n}</b><span>avisaron que faltan hoy</span></button>`)(activos().filter(p => ausenteEn(p.email, h, S.ausencias)).length)}
       <button class="kpi ${minFaltaHoy ? 'alerta' : 'ok'}" data-ir="reemplazos"><b>${minFaltaHoy ? horasTxt(minFaltaHoy) : '✓'}</b><span>${minFaltaHoy ? 'sin cubrir hoy' : 'hoy está todo cubierto'}</span></button>
       <button class="kpi ${pendientesFicha().length ? 'alerta' : ''}" data-ir="personal"><b>${pendientesFicha().length}</b><span>fichas nuevas por aprobar</span></button>
       <button class="kpi ${pendientesAus().length ? 'alerta' : ''}" data-ir="vacaciones"><b>${pendientesAus().length}</b><span>pedidos de vacaciones/ausencia</span></button>
@@ -2261,6 +2263,7 @@ function asignarManual(n) {
 
 // ============================================================ ASISTENCIA
 function vAsistencia(v) {
+  if (!FICHAJE_ACTIVO) return vAsistenciaAvisos(v);
   const ags = Object.fromEntries(S.personal.map(p => [p.email, agenda(p, S.clases)]));
   const noms = Object.fromEntries(S.personal.map(p => [p.email, nombreCompleto(p)]));
   const js = jornadas(S.fichajes, ags, noms);
@@ -2440,6 +2443,46 @@ function editarExterno(x = null) {
 }
 
 // ============================================================ AJUSTES
+// ---- Asistencia sin QR: solo cuenta como falta lo que la persona avisó (pedidos), según su contratación ----
+function vAsistenciaAvisos(v) {
+  const Rg = R(), mes = S.mesAsis, [y, mm] = mes.split('-').map(Number);
+  const ini = `${mes}-01`, fin = iso(new Date(y, mm, 0));
+  const num = n => String(Math.round(n * 10) / 10).replace('.', ',');
+  const filas = [];
+  for (const p of activos()) {
+    const aus = S.ausencias.filter(a => a.email === p.email && a.estado === 'aprobada' && a.desde <= fin && a.hasta >= ini);
+    if (!aus.length) continue;
+    const mono = p.contratacion === 'monotributo';
+    const r = { p, mono, vac: 0, faltas: 0, horas: 0, clases: 0, descDias: 0, descHoras: 0, tipos: {} };
+    for (const a of aus) {
+      const cat = categoriaDe(a), reg = Rg.categorias[cat];
+      const necs = necesidades(a, p, S.clases).filter(n => n.fecha >= ini && n.fecha <= fin);
+      const dias = new Set(necs.map(n => n.fecha)).size, hs = necs.reduce((t, n) => t + (min(n.hasta) - min(n.desde)) / 60, 0);
+      if (cat === 'vacaciones') r.vac += diasCorridos(a.desde < ini ? ini : a.desde, a.hasta > fin ? fin : a.hasta);
+      else { r.faltas += dias; r.tipos[reg?.corto || cat] = (r.tipos[reg?.corto || cat] || 0) + dias; }
+      r.horas += hs; r.clases += necs.filter(n => n.rol === 'clases').length;
+      if (mono || reg?.descuenta) { r.descDias += dias; r.descHoras += hs; }
+    }
+    filas.push(r);
+  }
+  filas.sort((a, b) => nombreCompleto(a.p).localeCompare(nombreCompleto(b.p)));
+  v.innerHTML = `<div class="cab"><div><span class="eyebrow">Faltas avisadas</span><h1>Asistencia</h1></div>
+      <div class="acciones"><button class="btn ghost sm" data-mes-as="-1" aria-label="Mes anterior">◀</button><b>${MESES[mm - 1]} ${y}</b><button class="btn ghost sm" data-mes-as="1" aria-label="Mes siguiente">▶</button></div></div>
+    <div class="aviso info"><div><b>El fichaje con QR está pausado</b><span>Por ahora solo cuenta como falta lo que la persona avisó (pedido aprobado), y se trata según su contratación: en blanco por convenio UTEDYC o monotributista. Los saldos de vacaciones y licencias están en <b>Saldos</b>.</span></div></div>
+    <div class="tabla-wrap"><table><thead><tr><th>Persona</th><th>Contratación</th><th class="num">Vacaciones (días)</th><th>Faltas avisadas</th><th class="num">Horas que no dio</th><th>Se descuenta / no se paga</th></tr></thead><tbody>
+    ${filas.map(r => `<tr data-saldo-as="${esc(r.p.email)}" style="cursor:pointer"><td><b>${esc(nombreCompleto(r.p))}</b></td>
+      <td>${r.p.contratacion ? `<span class="pill ${r.mono ? 'pendiente' : 'aprobada'}">${esc(CONTRATACION[r.p.contratacion])}</span>` : '<span class="pill neutro">Sin definir</span>'}</td>
+      <td class="num mono">${r.vac || '—'}</td>
+      <td>${r.faltas ? `<b>${txtNum(r.faltas, 'día', 'días')}</b><br><span class="sub">${esc(Object.entries(r.tipos).map(([k, n]) => `${k} ${n}`).join(' · '))}</span>` : '—'}</td>
+      <td class="num mono">${r.horas ? num(r.horas) + ' h' : '—'}${r.clases ? `<br><span class="sub">${txtNum(r.clases, 'clase', 'clases')}</span>` : ''}</td>
+      <td>${r.descDias || r.descHoras ? `<b style="color:var(--accent)">${txtNum(r.descDias, 'día', 'días')} · ${num(r.descHoras)} h</b>` : '<span class="sub">Nada</span>'}</td></tr>`).join('')
+      || `<tr><td colspan="6"><p class="vacio">En ${MESES[mm - 1]} nadie avisó faltas ni tomó vacaciones.</p></td></tr>`}
+    </tbody></table></div>
+    <p class="sub">Tocá una persona para ver todos sus pedidos y su saldo.</p>`;
+  $$('[data-mes-as]', v).forEach(b => b.onclick = () => { const d = new Date(y, mm - 1 + +b.dataset.mesAs, 1); S.mesAsis = mesDe(d); render(); });
+  $$('[data-saldo-as]', v).forEach(f => f.onclick = () => verSaldo(P(f.dataset.saldoAs), periodoDe(ini)));
+}
+
 // ---- Saldos: qué le corresponde a cada uno, qué pidió (y cuándo) y qué se descuenta ----
 function vSaldos(v) {
   const Rg = R(), x = S.periodo ?? periodoDe(hoy());
