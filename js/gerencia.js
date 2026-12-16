@@ -1,19 +1,19 @@
 globalThis.__app = 'gerencia';
-import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612161645';
+import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612161858';
 import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, MESES, ESTADOS, SEDES, GRILLA_BASE, ACTIVIDADES_BASE,
   hoy, iso, deIso, mesDe, sumarDias, rangoTexto, diasDeTrabajo, textoDias, fechaLarga, fechaCorta, min, seSolapan, nombreCompleto, iniciales,
   activo, agenda, bloquesAgenda, resumenSemana, necesidades, tipoReemplazo, cubierto, reemplazosDe, faltaCubrir, candidatos, huecos, conflictos, ausenteEn, jornadas, resumenAsistencia,
   horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoRecordatorio, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
   faltasSinAviso, FICHAJE_ACTIVO, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
-} from './logica.js?v=202612161645';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612161645';
-import { CORREO_GERENCIA } from './config.js?v=202612161645';
-import { listar } from './datos.js?v=202612161645';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612161645';
-import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612161645';
-import { botonGuia, registrarGuia } from './guia.js?v=202612161645';
-import { CONTRATACION, CATEGORIAS, ESCALA_VACACIONES, reglas, categoriaDe, cantidades, periodoDe, textoPeriodo, antiguedad, saldo, avisosTope, diasCorridos } from './convenio.js?v=202612161645';
+} from './logica.js?v=202612161858';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612161858';
+import { CORREO_GERENCIA } from './config.js?v=202612161858';
+import { listar } from './datos.js?v=202612161858';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612161858';
+import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612161858';
+import { botonGuia, registrarGuia } from './guia.js?v=202612161858';
+import { CONTRATACION, CATEGORIAS, ESCALA_VACACIONES, reglas, categoriaDe, cantidades, periodoDe, textoPeriodo, antiguedad, saldo, avisosTope, diasCorridos } from './convenio.js?v=202612161858';
 
 const app = $('#app');
 const TABS = [
@@ -429,6 +429,10 @@ const PARCHES = [
   { id: 'valeria-hernandez-2026-12-15-indoor', tipo: 'ausencia', quien: 'Valeria Hernández', busca: p => { const n = sinTildes(nombreCompleto(p)); return n.includes('valeria') && n.includes('hernandez'); },
     ausencia: { tipo: 'ausencia', desde: '2026-12-15', hasta: '2026-12-15', horas: [['18:30', '19:00']], motivo: 'No da Indoor Cycle 18:30' },
     texto: 'que Valeria Hernández no da Indoor Cycle de las 18:30 el martes 15/12 (queda en Reemplazos para asignar)' },
+  // Sandra: Pilates de lunes a viernes de 8 a 9
+  { id: 'sandra-pilates-lun-vie-8', tipo: 'clases', quien: 'Sandra', busca: p => sinTildes(nombreCompleto(p)).split(' ').includes('sandra'),
+    actividad: 'Pilates', dias: [1, 2, 3, 4, 5], desde: '08:00', hasta: '09:00',
+    texto: 'quedó con Pilates de lunes a viernes de 8 a 9' },
   // Edwin deja sus clases (no es reemplazo): ya se marca que deja el 1/1 y sus clases piden titular nuevo en la Grilla
   { id: 'edwin-deja-2027', tipo: 'deja', bajaDesde: '2027-01-01', quien: 'Edwin', busca: p => sinTildes(nombreCompleto(p)).split(' ').includes('edwin'),
     borrarAusencia: 'parche-edwin-enero-2027',
@@ -468,6 +472,31 @@ async function parchePase(x, hechos) {
   ops.push({ c: 'config', id: 'general', data: { parches: [...hechos, x.id] }, merge: true });
   await lote(ops); hechos.push(x.id);
   toast(`Listo: ${nombreCompleto(cat)} entró al staff con ${pilates.length} clase(s) de Pilates de ${g.nombre}, y ${g.nombre} tomó ${funcional.length} clase(s) de Funcional (mar y jue 18 hs). ${nombreCompleto(cat).split(' ')[0]} no ficha asistencia.`);
+}
+// Clases fijas nuevas para un profe: si ya existe esa clase (mismo día, hora y actividad) se le asigna; si no, se crea en la grilla.
+// La sede es la misma donde ya se da esa actividad (la más usada).
+async function parcheClases(x, hechos) {
+  const g = unoSolo(S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p)), 'clases');
+  if (g.length !== 1) { fallaParche(x.id, `No pude cargar las clases de ${x.quien}: ${g.length ? 'hay más de una ficha con ese nombre' : 'no encontré su ficha en Staff'}.`); return; }
+  const prof = g[0], misma = c => sinTildes(c.actividad) === sinTildes(x.actividad);
+  const cuenta = {}; S.clases.filter(misma).forEach(c => { cuenta[c.sede] = (cuenta[c.sede] || 0) + 1; });
+  const sede = x.sede || Object.entries(cuenta).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Sede';
+  const ops = [], ids = [], quitadas = [];
+  for (const dia of x.dias) {
+    const ya = S.clases.find(c => misma(c) && c.dia === dia && c.desde === x.desde);
+    if (ya) {
+      if (ya.profesor && ya.profesor !== prof.email) quitadas.push(`${DIAS_CORTOS[dia]} (era de ${nom(ya.profesor).split(' ')[0]})`);
+      ops.push({ c: 'clases', id: ya.id, data: { profesor: prof.email, profesorNombre: nombreCompleto(prof) }, merge: true }); ids.push(ya.id);
+    } else {
+      const c = { sede, dia, desde: x.desde, hasta: x.hasta, actividad: x.actividad };
+      const id = idClase(c);
+      ops.push({ c: 'clases', id, data: { ...c, profesor: prof.email, profesorNombre: nombreCompleto(prof), origen: 'gerencia', creado: AHORA } }); ids.push(id);
+    }
+  }
+  ops.push({ c: 'personal', id: prof.email, data: { roles: [...new Set([...(prof.roles || []), 'clases'])], actividades: [...new Set([...(prof.actividades || []), x.actividad])], clasesDeclaradas: [...new Set([...(prof.clasesDeclaradas || []), ...ids])] }, merge: true });
+  ops.push({ c: 'config', id: 'general', data: { parches: [...hechos, x.id] }, merge: true });
+  await lote(ops); hechos.push(x.id);
+  toast(`Listo: ${nombreCompleto(prof)} ${x.texto} (${sede})${quitadas.length ? `. Ojo: ${quitadas.join(', ')}` : ''}.`);
 }
 // Si hay dos fichas con el mismo nombre: la del rol pedido, después la que tiene clases en la grilla, después la que declaró clases
 const unoSolo = (gente, rol) => {
@@ -533,6 +562,7 @@ async function aplicarParches() {
       } catch (e) { console.error(e); }
       continue;
     }
+    if (x.tipo === 'clases') { try { await parcheClases(x, hechos); } catch (e) { console.error(e); } continue; }
     if (x.desdeFecha && hoy() < x.desdeFecha) continue;
     if (x.tipo === 'baja') {
       const g = S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p));

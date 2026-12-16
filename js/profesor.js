@@ -1,18 +1,18 @@
 globalThis.__app = 'profe';
-import { DEMO, AHORA, alCambiarUsuario, salir, obtener, escuchar, escucharDoc, guardar, actualizar, agregar, borrar } from './datos.js?v=202612161645';
+import { DEMO, AHORA, alCambiarUsuario, salir, obtener, escuchar, escucharDoc, guardar, actualizar, agregar, borrar } from './datos.js?v=202612161858';
 import {
   esc, FICHAJE_ACTIVO, hoy, mesDe, MESES, ESTADOS, rangoTexto, diasEntre, textoDias, fechaLarga, nombreCompleto, mailto, mailSolicitud, jornadas, agenda,
   horaDe, fmtMin, ms, queCubre, TOLERANCIA_TARDE, hhmm, deIso, sumarDias, iso, modeloDispositivo, fechaCorta, bloquesAgenda,
-} from './logica.js?v=202612161645';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlAgenda, idDispositivo } from './ui.js?v=202612161645';
-import { CATEGORIAS } from './convenio.js?v=202612161645';
-import { ayudaInstalar, iosEnNavegador } from './instalar.js?v=202612161645';
-import { censoProfe } from './censo-form.js?v=202612161645';
-import { htmlConsentimiento } from './consentimiento.js?v=202612161645';
-import { flujoFichar, fichajesDeHoy } from './fichaje.js?v=202612161645';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612161645';
-import { waLink } from './logica.js?v=202612161645';
-import { botonGuia, registrarGuia } from './guia.js?v=202612161645';
+} from './logica.js?v=202612161858';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlAgenda, idDispositivo } from './ui.js?v=202612161858';
+import { CATEGORIAS } from './convenio.js?v=202612161858';
+import { ayudaInstalar, iosEnNavegador } from './instalar.js?v=202612161858';
+import { censoProfe } from './censo-form.js?v=202612161858';
+import { htmlConsentimiento } from './consentimiento.js?v=202612161858';
+import { flujoFichar, fichajesDeHoy } from './fichaje.js?v=202612161858';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612161858';
+import { waLink } from './logica.js?v=202612161858';
+import { botonGuia, registrarGuia } from './guia.js?v=202612161858';
 
 const app = $('#app');
 let censo = null; // censo abierto (completando o corrigiendo la ficha)
