@@ -1,19 +1,19 @@
 globalThis.__app = 'gerencia';
-import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612172008';
+import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612172010';
 import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, MESES, ESTADOS, SEDES, GRILLA_BASE, ACTIVIDADES_BASE,
   hoy, iso, deIso, mesDe, sumarDias, rangoTexto, diasDeTrabajo, textoDias, fechaLarga, fechaCorta, min, seSolapan, nombreCompleto, iniciales,
   activo, agenda, bloquesAgenda, resumenSemana, necesidades, tipoReemplazo, cubierto, reemplazosDe, faltaCubrir, candidatos, huecos, conflictos, ausenteEn, jornadas, resumenAsistencia,
   horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoRecordatorio, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
   faltasSinAviso, FICHAJE_ACTIVO, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
-} from './logica.js?v=202612172008';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612172008';
-import { CORREO_GERENCIA } from './config.js?v=202612172008';
-import { listar } from './datos.js?v=202612172008';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612172008';
-import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612172008';
-import { botonGuia, registrarGuia } from './guia.js?v=202612172008';
-import { CONTRATACION, CATEGORIAS, ESCALA_VACACIONES, reglas, categoriaDe, cantidades, periodoDe, textoPeriodo, antiguedad, saldo, avisosTope, diasCorridos } from './convenio.js?v=202612172008';
+} from './logica.js?v=202612172010';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612172010';
+import { CORREO_GERENCIA } from './config.js?v=202612172010';
+import { listar } from './datos.js?v=202612172010';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612172010';
+import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612172010';
+import { botonGuia, registrarGuia } from './guia.js?v=202612172010';
+import { CONTRATACION, CATEGORIAS, ESCALA_VACACIONES, reglas, categoriaDe, cantidades, periodoDe, textoPeriodo, antiguedad, saldo, avisosTope, diasCorridos } from './convenio.js?v=202612172010';
 
 const app = $('#app');
 const TABS = [
@@ -429,15 +429,15 @@ const PARCHES = [
   { id: 'valeria-hernandez-2026-12-15-indoor', tipo: 'ausencia', quien: 'Valeria Hernández', busca: p => { const n = sinTildes(nombreCompleto(p)); return n.includes('valeria') && n.includes('hernandez'); },
     ausencia: { tipo: 'ausencia', desde: '2026-12-15', hasta: '2026-12-15', horas: [['18:30', '19:00']], motivo: 'No da Indoor Cycle 18:30' },
     texto: 'que Valeria Hernández no da Indoor Cycle de las 18:30 el martes 15/12 (queda en Reemplazos para asignar)' },
-  // Vacaciones de Cristian: Rulo lun y mié 10–19 y vie 7–17; mar y jue Gero cierra 18–22 y Carlos cubre lo que queda suelto
+  // Vacaciones de Cristian: Franco (Rulo) lun y mié 10–19 y vie 7–17; mar y jue Gero cierra 18–22 y Carlos cubre lo que queda suelto
   { id: 'cristian-vacaciones-cubren', tipo: 'cubrir', quien: 'Cristian', busca: p => ['cristian', 'christian'].includes(sinTildes(p.nombre).split(' ')[0]),
     reglas: [
-      { dias: [1, 3], desde: '10:00', hasta: '19:00', nombre: 'Rulo', busca: p => /\brulo\b/.test(sinTildes(`${nombreCompleto(p)} ${p.apodo || ''}`)) },
-      { dias: [5], desde: '07:00', hasta: '17:00', nombre: 'Rulo', busca: p => /\brulo\b/.test(sinTildes(`${nombreCompleto(p)} ${p.apodo || ''}`)) },
+      { dias: [1, 3], desde: '10:00', hasta: '19:00', nombre: 'Franco (Rulo)', busca: p => sinTildes(p.nombre).split(' ')[0] === 'franco' },
+      { dias: [5], desde: '07:00', hasta: '17:00', nombre: 'Franco (Rulo)', busca: p => sinTildes(p.nombre).split(' ')[0] === 'franco' },
       { dias: [2, 4], desde: '18:00', hasta: '22:00', nombre: 'Gero', busca: p => ['gero', 'geronimo'].includes(sinTildes(p.nombre).split(' ')[0]) },
       { dias: [2, 4], resto: true, nombre: 'Carlos', busca: p => sinTildes(p.nombre).split(' ')[0] === 'carlos' },
     ],
-    texto: 'vacaciones de Cristian: Rulo lun y mié 10–19 y vie 7–17, Gero mar y jue 18–22 y Carlos lo que queda suelto' },
+    texto: 'vacaciones de Cristian: Franco (Rulo) lun y mié 10–19 y vie 7–17, Gero mar y jue 18–22 y Carlos lo que queda suelto' },
   // Sandra: Pilates de lunes a viernes de 8 a 9
   { id: 'sandra-pilates-lun-vie-8', tipo: 'clases', quien: 'Sandra', busca: p => sinTildes(nombreCompleto(p)).split(' ').includes('sandra'),
     actividad: 'Pilates', dias: [1, 2, 3, 4, 5], desde: '08:00', hasta: '09:00',
