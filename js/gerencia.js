@@ -1,19 +1,19 @@
 globalThis.__app = 'gerencia';
-import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612161858';
+import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612172008';
 import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, MESES, ESTADOS, SEDES, GRILLA_BASE, ACTIVIDADES_BASE,
   hoy, iso, deIso, mesDe, sumarDias, rangoTexto, diasDeTrabajo, textoDias, fechaLarga, fechaCorta, min, seSolapan, nombreCompleto, iniciales,
   activo, agenda, bloquesAgenda, resumenSemana, necesidades, tipoReemplazo, cubierto, reemplazosDe, faltaCubrir, candidatos, huecos, conflictos, ausenteEn, jornadas, resumenAsistencia,
   horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoRecordatorio, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
   faltasSinAviso, FICHAJE_ACTIVO, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
-} from './logica.js?v=202612161858';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612161858';
-import { CORREO_GERENCIA } from './config.js?v=202612161858';
-import { listar } from './datos.js?v=202612161858';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612161858';
-import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612161858';
-import { botonGuia, registrarGuia } from './guia.js?v=202612161858';
-import { CONTRATACION, CATEGORIAS, ESCALA_VACACIONES, reglas, categoriaDe, cantidades, periodoDe, textoPeriodo, antiguedad, saldo, avisosTope, diasCorridos } from './convenio.js?v=202612161858';
+} from './logica.js?v=202612172008';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612172008';
+import { CORREO_GERENCIA } from './config.js?v=202612172008';
+import { listar } from './datos.js?v=202612172008';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612172008';
+import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612172008';
+import { botonGuia, registrarGuia } from './guia.js?v=202612172008';
+import { CONTRATACION, CATEGORIAS, ESCALA_VACACIONES, reglas, categoriaDe, cantidades, periodoDe, textoPeriodo, antiguedad, saldo, avisosTope, diasCorridos } from './convenio.js?v=202612172008';
 
 const app = $('#app');
 const TABS = [
@@ -429,6 +429,15 @@ const PARCHES = [
   { id: 'valeria-hernandez-2026-12-15-indoor', tipo: 'ausencia', quien: 'Valeria Hernández', busca: p => { const n = sinTildes(nombreCompleto(p)); return n.includes('valeria') && n.includes('hernandez'); },
     ausencia: { tipo: 'ausencia', desde: '2026-12-15', hasta: '2026-12-15', horas: [['18:30', '19:00']], motivo: 'No da Indoor Cycle 18:30' },
     texto: 'que Valeria Hernández no da Indoor Cycle de las 18:30 el martes 15/12 (queda en Reemplazos para asignar)' },
+  // Vacaciones de Cristian: Rulo lun y mié 10–19 y vie 7–17; mar y jue Gero cierra 18–22 y Carlos cubre lo que queda suelto
+  { id: 'cristian-vacaciones-cubren', tipo: 'cubrir', quien: 'Cristian', busca: p => ['cristian', 'christian'].includes(sinTildes(p.nombre).split(' ')[0]),
+    reglas: [
+      { dias: [1, 3], desde: '10:00', hasta: '19:00', nombre: 'Rulo', busca: p => /\brulo\b/.test(sinTildes(`${nombreCompleto(p)} ${p.apodo || ''}`)) },
+      { dias: [5], desde: '07:00', hasta: '17:00', nombre: 'Rulo', busca: p => /\brulo\b/.test(sinTildes(`${nombreCompleto(p)} ${p.apodo || ''}`)) },
+      { dias: [2, 4], desde: '18:00', hasta: '22:00', nombre: 'Gero', busca: p => ['gero', 'geronimo'].includes(sinTildes(p.nombre).split(' ')[0]) },
+      { dias: [2, 4], resto: true, nombre: 'Carlos', busca: p => sinTildes(p.nombre).split(' ')[0] === 'carlos' },
+    ],
+    texto: 'vacaciones de Cristian: Rulo lun y mié 10–19 y vie 7–17, Gero mar y jue 18–22 y Carlos lo que queda suelto' },
   // Sandra: Pilates de lunes a viernes de 8 a 9
   { id: 'sandra-pilates-lun-vie-8', tipo: 'clases', quien: 'Sandra', busca: p => sinTildes(nombreCompleto(p)).split(' ').includes('sandra'),
     actividad: 'Pilates', dias: [1, 2, 3, 4, 5], desde: '08:00', hasta: '09:00',
@@ -472,6 +481,50 @@ async function parchePase(x, hechos) {
   ops.push({ c: 'config', id: 'general', data: { parches: [...hechos, x.id] }, merge: true });
   await lote(ops); hechos.push(x.id);
   toast(`Listo: ${nombreCompleto(cat)} entró al staff con ${pilates.length} clase(s) de Pilates de ${g.nombre}, y ${g.nombre} tomó ${funcional.length} clase(s) de Funcional (mar y jue 18 hs). ${nombreCompleto(cat).split(' ')[0]} no ficha asistencia.`);
+}
+// Quién cubre las vacaciones (o ausencia) ya cargadas de alguien, por día de la semana y horario.
+// Una regla "resto" toma lo que quede sin cubrir ese día. Lo que no entra en ninguna regla queda en rojo en Reemplazos.
+async function parcheCubrir(x, hechos) {
+  const buscar = (f, rol) => unoSolo(S.personal.filter(p => p.estado !== 'inactivo' && f(p)), rol);
+  const tit = buscar(x.busca, 'musculacion'), faltan = [];
+  if (tit.length !== 1) faltan.push(x.quien);
+  const reglas = x.reglas.map(r => ({ ...r, gente: buscar(r.busca, 'musculacion') }));
+  for (const r of reglas) if (r.gente.length !== 1 && !faltan.includes(r.nombre)) faltan.push(r.nombre);
+  if (faltan.length) { fallaParche(x.id, `No pude cargar las ${x.texto}: no encontré a ${faltan.join(' ni a ')} en Staff (o hay dos fichas con ese nombre).`); return; }
+  const p = tit[0];
+  const aus = S.ausencias.filter(a => a.email === p.email && a.estado !== 'rechazada' && a.hasta >= hoy()).sort((a, b) => a.desde.localeCompare(b.desde));
+  const vac = aus.filter(a => a.tipo === 'vacaciones' || a.categoria === 'vacaciones');
+  const objetivo = vac.length ? vac : aus;
+  if (!objetivo.length) { fallaParche(x.id, `No pude cargar las ${x.texto}: no encontré sus vacaciones cargadas (cargalas en Vacaciones y se completa solo).`); return; }
+  const ops = [], usados = {}, sueltos = [];
+  const quien = q => ({ reemplazo: q.email, reemplazoNombre: nombreCompleto(q) });
+  for (const a of objetivo) {
+    if (a.estado === 'pendiente') ops.push({ c: 'ausencias', id: a.id, data: { estado: 'aprobada', respondida: AHORA, respondidaPor: S.user.email }, merge: true });
+    for (const n of necesidades(a, p, S.clases)) {
+      let piezas = faltaCubrir(n, S.reemplazos);
+      for (const r of reglas.filter(r => !r.resto && r.dias.includes(n.dia))) {
+        const resto = [];
+        for (const [d, h] of piezas) {
+          const ini = Math.max(min(d), min(r.desde)), fin = Math.min(min(h), min(r.hasta));
+          if (fin > ini) {
+            ops.push({ c: 'reemplazos', id: `${x.id}-${n.fecha}-${hhmm(ini).replace(':', '')}`, data: docReemplazo(n, quien(r.gente[0]), hhmm(ini), hhmm(fin)) });
+            usados[r.nombre] = (usados[r.nombre] || 0) + 1;
+            if (ini > min(d)) resto.push([d, hhmm(ini)]);
+            if (fin < min(h)) resto.push([hhmm(fin), h]);
+          } else resto.push([d, h]);
+        }
+        piezas = resto;
+      }
+      const rr = reglas.find(r => r.resto && r.dias.includes(n.dia));
+      for (const [d, h] of piezas) {
+        if (rr) { ops.push({ c: 'reemplazos', id: `${x.id}-${n.fecha}-${d.replace(':', '')}`, data: docReemplazo(n, quien(rr.gente[0]), d, h) }); usados[rr.nombre] = (usados[rr.nombre] || 0) + 1; }
+        else sueltos.push(`${DIAS_CORTOS[n.dia]} ${fechaCorta(n.fecha).slice(0, 5)} ${d}–${h}`);
+      }
+    }
+  }
+  ops.push({ c: 'config', id: 'general', data: { parches: [...hechos, x.id] }, merge: true });
+  await lote(ops); hechos.push(x.id);
+  toast(`Listo: ${x.texto}. ${Object.entries(usados).map(([k, v]) => `${k}: ${v} turno(s)`).join(' · ')}${sueltos.length ? `. Quedan sin cubrir: ${sueltos.slice(0, 6).join(', ')}${sueltos.length > 6 ? '…' : ''}` : ''}.`);
 }
 // Clases fijas nuevas para un profe: si ya existe esa clase (mismo día, hora y actividad) se le asigna; si no, se crea en la grilla.
 // La sede es la misma donde ya se da esa actividad (la más usada).
@@ -563,6 +616,7 @@ async function aplicarParches() {
       continue;
     }
     if (x.tipo === 'clases') { try { await parcheClases(x, hechos); } catch (e) { console.error(e); } continue; }
+    if (x.tipo === 'cubrir') { try { await parcheCubrir(x, hechos); } catch (e) { console.error(e); } continue; }
     if (x.desdeFecha && hoy() < x.desdeFecha) continue;
     if (x.tipo === 'baja') {
       const g = S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p));

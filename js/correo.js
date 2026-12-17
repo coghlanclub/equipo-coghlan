@@ -1,9 +1,9 @@
 // Envío de correos.
 // Si en Gerencia → Ajustes está cargado el "envío automático" (Google Apps Script), el correo sale solo
 // desde el Gmail de gerencia. Si no, se abre la app de correo del celular con el mensaje listo.
-import { DEMO } from './datos.js?v=202612161858';
-import { mailto } from './logica.js?v=202612161858';
-import { CORREO_GERENCIA, WHATSAPP_RECEPCION } from './config.js?v=202612161858';
+import { DEMO } from './datos.js?v=202612172008';
+import { mailto } from './logica.js?v=202612172008';
+import { CORREO_GERENCIA, WHATSAPP_RECEPCION } from './config.js?v=202612172008';
 
 // A quién le llegan los pedidos: lo de Gerencia → Ajustes, o lo predeterminado de config.js
 export const destinos = (config = {}) => ({
