@@ -1,19 +1,19 @@
 globalThis.__app = 'gerencia';
-import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=202612172010';
+import { DEMO, AHORA, alCambiarUsuario, esAdmin, salir, escuchar, escucharDoc, guardar, actualizar, agregar, borrar, lote } from './datos.js?v=20261217204258';
 import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, MESES, ESTADOS, SEDES, GRILLA_BASE, ACTIVIDADES_BASE,
   hoy, iso, deIso, mesDe, sumarDias, rangoTexto, diasDeTrabajo, textoDias, fechaLarga, fechaCorta, min, seSolapan, nombreCompleto, iniciales,
   activo, agenda, bloquesAgenda, resumenSemana, necesidades, tipoReemplazo, cubierto, reemplazosDe, faltaCubrir, candidatos, huecos, conflictos, ausenteEn, jornadas, resumenAsistencia,
   horaDe, fmtMin, ms, mailto, mailRespuesta, waLink, textoReemplazo, textoGrupo, textoConfirmacion, textoRecordatorio, textoGrupoVarias, textoReemplazoVarias, queCubre, idClase, TOLERANCIA_TARDE, minutosDelDia, pad, sumarMin, DURACION_CLASE,
   faltasSinAviso, FICHAJE_ACTIVO, sinCorreo, rangoFechas, normTel, GRILLA_VERSION, GRILLA_RENOMBRES, textoHoras, tocaHoras, HORARIO_CLUB, hhmm, FRANJAS, enClasesDeUnaHora,
-} from './logica.js?v=202612172010';
-import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=202612172010';
-import { CORREO_GERENCIA } from './config.js?v=202612172010';
-import { listar } from './datos.js?v=202612172010';
-import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=202612172010';
-import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=202612172010';
-import { botonGuia, registrarGuia } from './guia.js?v=202612172010';
-import { CONTRATACION, CATEGORIAS, ESCALA_VACACIONES, reglas, categoriaDe, cantidades, periodoDe, textoPeriodo, antiguedad, saldo, avisosTope, diasCorridos } from './convenio.js?v=202612172010';
+} from './logica.js?v=20261217204258';
+import { enviarCorreo, envioAutomatico, destinos } from './correo.js?v=20261217204258';
+import { CORREO_GERENCIA } from './config.js?v=20261217204258';
+import { listar } from './datos.js?v=20261217204258';
+import { $, $$, toast, modal, cabModal, confirmar, copiar, pantallaLogin, prepararDemo, registrarApp, htmlFicha, htmlContacto, chipsRoles, htmlAgenda } from './ui.js?v=20261217204258';
+import { htmlFormFicha, activarFormFicha } from './ficha-form.js?v=20261217204258';
+import { botonGuia, registrarGuia } from './guia.js?v=20261217204258';
+import { CONTRATACION, CATEGORIAS, ESCALA_VACACIONES, reglas, categoriaDe, cantidades, periodoDe, textoPeriodo, antiguedad, saldo, avisosTope, diasCorridos } from './convenio.js?v=20261217204258';
 
 const app = $('#app');
 const TABS = [
@@ -438,6 +438,13 @@ const PARCHES = [
       { dias: [2, 4], resto: true, nombre: 'Carlos', busca: p => sinTildes(p.nombre).split(' ')[0] === 'carlos' },
     ],
     texto: 'vacaciones de Cristian: Franco (Rulo) lun y mié 10–19 y vie 7–17, Gero mar y jue 18–22 y Carlos lo que queda suelto' },
+  // Vacaciones de Gero: usa el pedido que ya tiene cargado (fecha de salida) y lo deja hasta el 9/2 (vuelve el 10/2)
+  { id: 'gero-vacaciones-hasta-2027-02-09', tipo: 'extender', quien: 'Gero', busca: p => ['gero', 'geronimo'].includes(sinTildes(p.nombre).split(' ')[0]),
+    hasta: '2027-02-09', texto: 'vacaciones hasta el 9/2 (vuelve el 10/2)' },
+  // Gero da Pilates los viernes a las 17
+  { id: 'gero-pilates-vie-17', tipo: 'clases', quien: 'Gero', busca: p => ['gero', 'geronimo'].includes(sinTildes(p.nombre).split(' ')[0]),
+    actividad: 'Pilates', dias: [5], desde: '17:00', hasta: '18:00',
+    texto: 'quedó con Pilates los viernes de 17 a 18' },
   // Sandra: Pilates de lunes a viernes de 8 a 9
   { id: 'sandra-pilates-lun-vie-8', tipo: 'clases', quien: 'Sandra', busca: p => sinTildes(nombreCompleto(p)).split(' ').includes('sandra'),
     actividad: 'Pilates', dias: [1, 2, 3, 4, 5], desde: '08:00', hasta: '09:00',
@@ -481,6 +488,21 @@ async function parchePase(x, hechos) {
   ops.push({ c: 'config', id: 'general', data: { parches: [...hechos, x.id] }, merge: true });
   await lote(ops); hechos.push(x.id);
   toast(`Listo: ${nombreCompleto(cat)} entró al staff con ${pilates.length} clase(s) de Pilates de ${g.nombre}, y ${g.nombre} tomó ${funcional.length} clase(s) de Funcional (mar y jue 18 hs). ${nombreCompleto(cat).split(' ')[0]} no ficha asistencia.`);
+}
+// Vacaciones ya pedidas: se toma su fecha de salida y se cambia la vuelta. Avisa si esos días tenía que cubrir a alguien.
+async function parcheExtender(x, hechos) {
+  const g = unoSolo(S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p)), 'musculacion');
+  if (g.length !== 1) { fallaParche(x.id, `No pude cargar las ${x.texto} de ${x.quien}: no encontré su ficha en Staff (o hay dos).`); return; }
+  const p = g[0];
+  const vac = S.ausencias.filter(a => a.email === p.email && a.estado !== 'rechazada' && (a.tipo === 'vacaciones' || a.categoria === 'vacaciones') && a.desde <= x.hasta && a.hasta >= hoy())
+    .sort((a, b) => b.desde.localeCompare(a.desde));
+  if (!vac.length) { fallaParche(x.id, `No pude cargar las ${x.texto} de ${x.quien}: no encontré su pedido de vacaciones. Cargalo en Vacaciones con la fecha de salida (hasta el ${fechaCorta(x.hasta)}).`); return; }
+  const a = vac[0], nueva = { ...a, hasta: x.hasta };
+  const choques = S.reemplazos.filter(r => r.reemplazo === p.email && r.fecha >= a.desde && r.fecha <= x.hasta);
+  await lote([{ c: 'ausencias', id: a.id, data: { hasta: x.hasta, estado: 'aprobada', respondida: AHORA, respondidaPor: S.user.email, ...datosConvenio(nueva) }, merge: true },
+    { c: 'config', id: 'general', data: { parches: [...hechos, x.id] }, merge: true }]);
+  hechos.push(x.id);
+  toast(`Listo: ${nombreCompleto(p)} de vacaciones del ${fechaCorta(a.desde)} al ${fechaCorta(x.hasta)}.${choques.length ? ` Ojo: esos días tenía que cubrir ${choques.length} turno(s) (${choques.slice(0, 4).map(r => `${fechaCorta(r.fecha).slice(0, 5)} ${r.desde}`).join(', ')}): reasignalos en Reemplazos.` : ''}`);
 }
 // Quién cubre las vacaciones (o ausencia) ya cargadas de alguien, por día de la semana y horario.
 // Una regla "resto" toma lo que quede sin cubrir ese día. Lo que no entra en ninguna regla queda en rojo en Reemplazos.
@@ -617,6 +639,7 @@ async function aplicarParches() {
     }
     if (x.tipo === 'clases') { try { await parcheClases(x, hechos); } catch (e) { console.error(e); } continue; }
     if (x.tipo === 'cubrir') { try { await parcheCubrir(x, hechos); } catch (e) { console.error(e); } continue; }
+    if (x.tipo === 'extender') { try { await parcheExtender(x, hechos); } catch (e) { console.error(e); } continue; }
     if (x.desdeFecha && hoy() < x.desdeFecha) continue;
     if (x.tipo === 'baja') {
       const g = S.personal.filter(p => p.estado !== 'inactivo' && x.busca(p));

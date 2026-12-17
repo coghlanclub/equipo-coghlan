@@ -3,9 +3,9 @@
 import {
   esc, ROLES, ROL_CORTO, ROLES_TURNO, DIAS, DIAS_CORTOS, DIAS_LABORABLES, SEDES, ACTIVIDADES_BASE, HORARIO_CLUB,
   dentroHorarioClub, min, sumarMin, enClasesDeUnaHora, FRANJAS, FRANJAS_HORA, fechaCorta, iso,
-} from './logica.js?v=202612172010';
-import { $, $$, toast } from './ui.js?v=202612172010';
-import { htmlConsentimiento, DECLARACION, VERSION } from './consentimiento.js?v=202612172010';
+} from './logica.js?v=20261217204258';
+import { $, $$, toast } from './ui.js?v=20261217204258';
+import { htmlConsentimiento, DECLARACION, VERSION } from './consentimiento.js?v=20261217204258';
 
 const PASOS = ['Tus datos', 'Tu rol', 'Tus horarios', 'Consentimiento', 'Revisar y enviar'];
 const ROL_TXT = {

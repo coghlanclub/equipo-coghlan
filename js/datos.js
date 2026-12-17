@@ -1,5 +1,5 @@
 // Capa de datos: Firebase (Firestore + login con Google) o modo demo en el navegador.
-import { FIREBASE_CONFIG, ADMIN_EMAILS } from './config.js?v=202612172010';
+import { FIREBASE_CONFIG, ADMIN_EMAILS } from './config.js?v=20261217204258';
 
 export const DEMO = !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith('PEGAR');
 export const AHORA = { __ahora: true }; // hora del servidor
